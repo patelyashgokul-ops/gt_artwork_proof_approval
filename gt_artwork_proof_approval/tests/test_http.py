@@ -23,6 +23,9 @@ class TestArtworkHTTP(ArtworkFixtures, HttpCase):
             self.assertIn(response.status_code, (403, 404), role)
             self.assertNotEqual(response.content, self.files['pdf'])
             self.assertIn(self.url_open(path + '&access_token=forged').status_code, (403, 404))
+            image_path = path.replace('/web/content?', '/web/image?')
+            # /web/image intentionally returns a generic placeholder on denial.
+            self.assertNotEqual(self.url_open(image_path).content, self.files['pdf'])
         self.authenticate(None, None)
         self.assertIn(self.url_open(path).status_code, (403, 404))
         self.assertIn(self.url_open(path + '&access_token=forged').status_code, (403, 404))

@@ -97,7 +97,7 @@
         <field name="arch" type="xml">
             <form create="false" duplicate="false">
                 <sheet><h1><field name="name"/></h1>
-                    <div class="alert alert-info" invisible="not is_locked">Submitted artwork is immutable. Changes require a new version.</div>
+                    <div class="alert alert-info" role="status" invisible="not is_locked">Submitted artwork is immutable. Changes require a new version.</div>
                     <group><field name="proof_id" readonly="1"/><field name="state" widget="badge"/>
                         <field name="is_locked"/><field name="is_current"/><field name="previous_version_id"/>
                         <field name="file_name" readonly="is_locked"/>

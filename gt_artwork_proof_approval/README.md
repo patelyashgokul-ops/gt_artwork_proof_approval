@@ -39,7 +39,8 @@ to enter them, approve as a customer, reopen them, or release to production.
 | Artwork Production User | No access in Phase 1 | No access | Deferred released-artwork access |
 | Other internal, portal, public | No access | No access | None |
 
-The mandatory global company rules intersect role rules. Combined roles add
+Odoo 20 `ir.access` group permissions carry role domains. Mandatory global
+company restrictions intersect those permissions. Combined roles add
 their permissions. Sales access is not implicitly granted: linking sales
 records requires existing standard Sales permissions. Audit events have no
 ordinary create/write/delete rights. Server-only methods record actual
