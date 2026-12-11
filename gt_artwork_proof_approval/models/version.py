@@ -77,11 +77,11 @@ class ArtworkVersion(models.Model):
                     version_number=number, name=f'V{number:03d}', previous_version_id=previous.id,
                     uploaded_by=self.env.uid, uploaded_at=fields.Datetime.now(), state='draft'))
                 # Flush old computed current before enabling the new current, for the unique index.
-                super(ArtworkProof, proof).write({'current_version_id': False})
+                super(ArtworkProof, proof.sudo()).write({'current_version_id': False})
                 self.flush_model(['is_current'])
                 if proof.state != 'draft':
-                    proof._transition('draft')
-                super(ArtworkProof, proof).write({'current_version_id': version.id, 'version_counter': number})
+                    proof.sudo()._transition('draft')
+                super(ArtworkProof, proof.sudo()).write({'current_version_id': version.id, 'version_counter': number})
                 self.flush_model(['is_current'])
                 self.env['gt.artwork.event']._record_event(proof, 'version_uploaded',
                     f'{version.name} uploaded as a draft.', version)
@@ -143,10 +143,10 @@ class ArtworkVersion(models.Model):
                 from .event import ArtworkEvent
                 super(ArtworkEvent, events).write({'version_id': False})
                 previous = version.previous_version_id
-                super(ArtworkProof, proof).write({'current_version_id': False})
+                super(ArtworkProof, proof.sudo()).write({'current_version_id': False})
                 self.flush_model(['is_current'])
                 super(ArtworkVersion, version).unlink()
-                super(ArtworkProof, proof).write({'current_version_id': previous.id})
+                super(ArtworkProof, proof.sudo()).write({'current_version_id': previous.id})
                 self.env['gt.artwork.event']._record_event(proof, 'draft_updated',
                     f'{version.name if version.exists() else "Current draft"} explicitly deleted; allocated numbers are not reused.')
         return True
