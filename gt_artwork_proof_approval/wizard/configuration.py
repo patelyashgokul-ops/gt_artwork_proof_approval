@@ -18,6 +18,8 @@ class ArtworkConfiguration(models.TransientModel):
 
     @api.onchange('company_id')
     def _onchange_company(self):
+        if not self.env.user.has_group('gt_artwork_proof_approval.group_manager'):
+            raise AccessError('Only Artwork Managers can read artwork configuration.')
         if self.company_id in self.env.companies:
             self.max_file_mb = self.company_id.sudo().artwork_max_file_mb
             self.turnaround_days = self.company_id.sudo().artwork_turnaround_days

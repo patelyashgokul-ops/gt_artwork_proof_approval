@@ -155,6 +155,6 @@ class ArtworkVersion(models.Model):
         raise UserError('Upload an explicit new version; artwork history cannot be copied.')
 
     def _export_rows(self, fields, *, _is_toplevel_call=True):
-        if any(path and path[0] == 'file_data' for path in fields):
+        if any(path and path[0].split('@')[0].split('.')[0] == 'file_data' for path in fields):
             raise AccessError('Artwork file bytes cannot be exported.')
         return super()._export_rows(fields, _is_toplevel_call=_is_toplevel_call)

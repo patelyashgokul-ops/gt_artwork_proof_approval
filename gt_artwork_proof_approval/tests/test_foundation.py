@@ -3,7 +3,7 @@ from lxml import etree
 from psycopg2 import IntegrityError
 
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import BinaryBytes, mute_logger
 
@@ -174,6 +174,8 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         with self.assertRaises(AccessError):
             version.export_data(['file_data'])
         with self.assertRaises(AccessError):
+            version.export_data(['file_data@en_US'])
+        with self.assertRaises(AccessError):
             version.proof_id.export_data(['version_ids/file_data'])
 
     def test_t21_draft_edit(self):
@@ -251,7 +253,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
             self.proof(partner_id=self.customer_b.id)
         with self.assertRaises(AccessError):
             self.proof(company_id=self.company_b.id)
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
             self.proof(designer_id=self.users['manager_b'].id)
 
     def test_t29_active_drafts(self):
@@ -304,6 +306,10 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
                     self.as_role(model, role).check_access('create')
 
     def test_backend_ui_contract(self):
+        with Form(self.as_role('gt.artwork.proof'), view=MODULE + 'view_proof_form') as form:
+            form.partner_id = self.customer_a
+            form.artwork_title = 'Synthetic form contract'
+        self.assertEqual(form.record.state, 'draft')
         for role in ('user', 'designer', 'manager'):
             model = self.as_role('gt.artwork.proof', role)
             for view_type in ('list', 'form', 'search', 'kanban'):

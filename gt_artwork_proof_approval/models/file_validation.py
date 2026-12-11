@@ -49,7 +49,9 @@ def validate_file(value, filename, limit):
                 raise ValueError('Encrypted, empty or excessively complex PDF')
             forbidden = {'/JS', '/JavaScript', '/AA', '/OpenAction', '/Launch',
                          '/EmbeddedFiles', '/EmbeddedFile', '/RichMedia', '/XFA',
-                         '/AcroForm', '/URI', '/SubmitForm', '/ImportData'}
+                         '/AcroForm', '/URI', '/SubmitForm', '/ImportData',
+                         '/GoToR', '/GoToE', '/Sound', '/Movie', '/Rendition',
+                         '/Screen', '/3D', '/FileAttachment', '/Filespec', '/AF'}
             seen = set()
             budget = [100000]
 
