@@ -102,9 +102,11 @@ logs, static verification, API notes and completion evidence remain in `.test/`.
 No customer database is used for tests and no release ZIP is generated.
 
 Verification uses ORM, real HTTP requests, role-specific backend view metadata,
-rendered portal HTML and independent PostgreSQL transactions. These establish
-backend UI contracts; visual CSS, PDF browser rendering and responsive appearance
-require separate non-interfering visual verification and are not claimed observed.
+rendered portal HTML and independent PostgreSQL transactions. Backend checks establish UI contracts. Eight additional isolated headless Edge
+screen checks cover portal list, detail, comparison and confirmation at desktop
+and mobile widths; screenshots and results are retained under `.test/`. Backend
+CSS rendering, physical mobile devices and embedded PDF browser behavior are
+not claimed verified. Secure PDF downloads are verified through actual HTTP.
 
 Phase 3 retains production release, manufacturing snapshots and production
 eligibility enforcement. Reminder automation, certificates, dashboards and
