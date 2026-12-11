@@ -112,12 +112,15 @@ class ArtworkProof(models.Model):
                 raise AccessError('Artwork company is not authorized.')
             if not self._is_manager() and vals.get('responsible_id', self.env.uid) != self.env.uid:
                 raise AccessError('Artwork Users must own their requests.')
+            vals['company_id'] = company.id
+            vals.setdefault('responsible_id', self.env.uid)
             vals['name'] = self.env['ir.sequence'].with_company(company).next_by_code('gt.artwork.proof')
             vals.setdefault('required_approval_date', fields.Date.context_today(self) + timedelta(
                 days=company.sudo().artwork_turnaround_days))
             prepared.append(vals)
         with self.env.cr.savepoint():
-            proofs = super().create(prepared)
+            clean = self.with_context({k: v for k, v in self.env.context.items() if not k.startswith('default_')})
+            proofs = super(ArtworkProof, clean).create(prepared)
             for proof in proofs:
                 self.env['gt.artwork.event']._record_event(proof, 'proof_created', 'Artwork request created.', new='draft')
         return proofs

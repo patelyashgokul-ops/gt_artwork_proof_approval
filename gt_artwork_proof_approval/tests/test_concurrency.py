@@ -9,13 +9,14 @@ from odoo import api
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase, new_test_user
-from odoo.tools import BinaryBytes
+from odoo.tools import BinaryBytes, mute_logger
 
 from .common import samples, MODULE
 
 
 @tagged('post_install', '-at_install')
 class TestArtworkConcurrency(TransactionCase):
+    @mute_logger('odoo.sql_db')
     def test_t33_concurrent_version_allocation(self):
         registry = self.env.registry
         suffix = uuid.uuid4().hex[:10]

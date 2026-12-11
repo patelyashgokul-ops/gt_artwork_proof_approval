@@ -5,7 +5,7 @@ from psycopg2 import IntegrityError
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
-from odoo.tools import BinaryBytes
+from odoo.tools import BinaryBytes, mute_logger
 
 from .common import ArtworkFixtures, MODULE
 
@@ -32,7 +32,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         c = self.as_role('gt.artwork.proof', 'manager_b').create({
             'partner_id': self.customer_b.id, 'artwork_title': 'Company B'})
         self.assertEqual(c.company_id, self.company_b)
-        with self.assertRaises(IntegrityError), self.cr.savepoint():
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.cr.savepoint():
             self.cr.execute('UPDATE gt_artwork_proof SET name=%s WHERE id=%s', (a.name, b.id))
 
     def test_t04_sales(self):
@@ -78,7 +78,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         first = self.upload(proof)
         proof.action_submit()
         second = self.upload(proof, revision_notes='Revision')
-        with self.assertRaises(IntegrityError), self.cr.savepoint():
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.cr.savepoint():
             self.cr.execute('UPDATE gt_artwork_version SET version_number=%s WHERE id=%s',
                             (first.version_number, second.id))
 
@@ -211,6 +211,14 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
                 proof.with_context(artwork_internal=True).write({'state': state})
         with self.assertRaises(AccessError):
             version.write({'state': 'approved'})
+        forged = self.as_role('gt.artwork.proof').with_context(default_state='released',
+            default_submitted_once=True, default_version_counter=999,
+            default_current_version_id=version.id).create({
+                'partner_id': self.customer_a.id, 'artwork_title': 'Context cannot authorize workflow'})
+        self.assertEqual(forged.state, 'draft')
+        self.assertFalse(forged.submitted_once)
+        self.assertEqual(forged.version_counter, 0)
+        self.assertFalse(forged.current_version_id)
 
     def test_t26_audit(self):
         proof = self.proof()
@@ -257,7 +265,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         proof.action_submit()
         with self.assertRaises(UserError):
             proof.unlink()
-        with self.assertRaises(IntegrityError), self.cr.savepoint():
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.cr.savepoint():
             self.cr.execute('DELETE FROM gt_artwork_proof WHERE id=%s', (proof.id,))
 
     def test_t32_upload_rollback(self):

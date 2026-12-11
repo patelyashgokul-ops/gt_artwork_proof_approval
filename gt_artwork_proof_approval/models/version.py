@@ -72,7 +72,8 @@ class ArtworkVersion(models.Model):
                 metadata = validate_file(vals.get('file_data'), vals.get('file_name'),
                     proof.company_id.sudo().artwork_max_file_mb * 1024 * 1024)
                 previous = self.search([('proof_id', '=', proof.id)], order='version_number desc', limit=1)
-                version = super().create(dict(vals, **metadata, company_id=proof.company_id.id,
+                clean = self.with_context({k: v for k, v in self.env.context.items() if not k.startswith('default_')})
+                version = super(ArtworkVersion, clean).create(dict(vals, **metadata, company_id=proof.company_id.id,
                     version_number=number, name=f'V{number:03d}', previous_version_id=previous.id,
                     uploaded_by=self.env.uid, uploaded_at=fields.Datetime.now(), state='draft'))
                 # Flush old computed current before enabling the new current, for the unique index.
