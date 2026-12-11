@@ -1,4 +1,5 @@
 <odoo>
 <record id="notification_company" model="ir.access"><field name="name">Notification company boundary</field><field name="model_id" ref="model_gt_artwork_notification"/><field name="operation">crud</field><field name="domain">[('company_id', 'in', company_ids)]</field></record>
 <record id="notification_policy_company" model="ir.access"><field name="name">Notification policy company boundary</field><field name="model_id" ref="model_gt_artwork_notification_policy"/><field name="operation">crud</field><field name="domain">[('company_id', 'in', company_ids)]</field></record>
+<record id="notification_attempt_company" model="ir.access"><field name="name">Notification attempt company boundary</field><field name="model_id" ref="model_gt_artwork_notification_attempt"/><field name="operation">crud</field><field name="domain">[('company_id', 'in', company_ids)]</field></record>
 </odoo>

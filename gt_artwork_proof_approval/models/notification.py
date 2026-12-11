@@ -44,6 +44,7 @@ class Notification(models.Model):
     deduplication_key = fields.Char(required=True, index=True)
     message_snapshot = fields.Text()
     occurrence = fields.Integer(default=0)
+    attempt_ids = fields.One2many('gt.artwork.notification.attempt', 'notification_id', readonly=True)
 
     _key_unique = models.Constraint('UNIQUE(deduplication_key)', 'This artwork notification already exists.')
 
@@ -112,11 +113,13 @@ class Notification(models.Model):
             self._update({'state': 'cancelled', 'failure_reason': 'Recipient authorization or workflow is obsolete.'})
             return
         partner = self.recipient_partner_id.sudo()
+        now = fields.Datetime.now()
+        self._update({'attempt_count': self.attempt_count + 1, 'recipient_email_snapshot': partner.email,
+                      'mail_id': False})
         if not partner.email:
             self._update({'state': 'skipped', 'failure_reason': 'Recipient has no email address.'})
+            self._record_attempt()
             return
-        now = fields.Datetime.now()
-        self._update({'attempt_count': self.attempt_count + 1, 'recipient_email_snapshot': partner.email})
         template = self.env.ref('gt_artwork_proof_approval.mail_' + self.notification_type, raise_if_not_found=False)
         try:
             with self.env.cr.savepoint():
@@ -137,6 +140,16 @@ class Notification(models.Model):
             self._update({'state': 'failed', 'failed_at': now,
                 'failure_reason': 'Email queue configuration or rendering failure. Contact an administrator.',
                 'next_retry_at': now + timedelta(minutes=15 * max(1, self.attempt_count))})
+            self.env['gt.artwork.event']._record_event(self.proof_id, 'notification_failed',
+                f'Notification #{self.id}: queue configuration or rendering failure.', self.version_id)
+        self._record_attempt()
+
+    def _record_attempt(self):
+        self.ensure_one()
+        self.env['gt.artwork.notification.attempt']._append({
+            'notification_id': self.id, 'company_id': self.company_id.id, 'attempt_number': self.attempt_count,
+            'attempted_at': fields.Datetime.now(), 'mail_id': self.mail_id.id, 'state': self.state,
+            'failure_reason': self.failure_reason, 'recipient_email_snapshot': self.recipient_email_snapshot})
 
     @api.model
     def _schedule(self, proof, kind, user, version=None, event=None, occurrence=0, activity=False, production=None):
@@ -144,7 +157,8 @@ class Notification(models.Model):
         # Caller owns the proof lock. Integrity reporting uses a separate advisory lock.
         version = version or proof.current_version_id
         production = production or (event.production_id if event else self.env['mrp.production'])
-        identity = (proof.id, proof.approval_cycle, version.id, kind, user.id, occurrence, production.id,
+        recipient_key = user.partner_id.id if kind in CUSTOMER else user.id
+        identity = (proof.id, proof.approval_cycle, version.id, kind, recipient_key, occurrence, production.id,
                     event.id if event else 0, proof.release_id.id)
         key = hashlib.sha256(repr(identity).encode()).hexdigest()
         existing = self.sudo().search([('company_id', '=', proof.company_id.id), ('deduplication_key', '=', key)], limit=1)
@@ -180,9 +194,14 @@ class Notification(models.Model):
 
     @api.model
     def _review_users(self, proof):
-        return self.env['res.users'].sudo().search([('active', '=', True), ('share', '=', True),
+        users = self.env['res.users'].sudo().search([('active', '=', True), ('share', '=', True),
             ('partner_id', 'in', proof.reviewer_partner_ids.ids), ('company_ids', 'in', proof.company_id.id),
             ('group_ids', 'in', self.env.ref('base.group_portal').id)], order='id')
+        result = users.browse()
+        for user in users:
+            if user.partner_id not in result.partner_id:
+                result |= user
+        return result
 
     @api.model
     def _manager(self, proof):
@@ -296,7 +315,7 @@ class Notification(models.Model):
     def _sync_transport(self):
         for record in self.sudo():
             mail = record.mail_id
-            if record.state not in ('queued', 'failed') or not mail:
+            if not mail or (record.state != 'queued' and not (record.state == 'failed' and mail.state == 'sent')):
                 continue
             values = {}
             if mail.state == 'sent':
@@ -309,6 +328,11 @@ class Notification(models.Model):
                 values = {'state': 'cancelled', 'failure_reason': 'Mail queue entry cancelled.'}
             if values:
                 record._update(values)
+                attempt = record.attempt_ids.filtered(lambda a: a.attempt_number == record.attempt_count)
+                if attempt:
+                    from .release import ImmutableEvidence
+                    super(ImmutableEvidence, attempt.sudo()).write({'state': values['state'],
+                        'failure_reason': values.get('failure_reason'), 'processed_at': fields.Datetime.now()})
                 if values['state'] == 'failed':
                     self.env['gt.artwork.event']._record_event(record.proof_id, 'notification_failed',
                         f'Notification #{record.id}: mail transport failure.', record.version_id)
@@ -338,6 +362,25 @@ class Notification(models.Model):
         base = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
         return base + (f'/my/artwork/{self.proof_id.id}' if self.notification_type in CUSTOMER
                        else f'/odoo/gt.artwork.proof/{self.proof_id.id}')
+
+
+class Attempt(models.Model):
+    _name = 'gt.artwork.notification.attempt'
+    _description = 'Artwork Notification Attempt Evidence'
+    _inherit = 'gt.artwork.immutable'
+    _order = 'attempt_number'
+    _check_company_auto = True
+
+    notification_id = fields.Many2one('gt.artwork.notification', required=True, ondelete='restrict', check_company=True)
+    company_id = fields.Many2one('res.company', required=True, index=True)
+    attempt_number = fields.Integer(required=True)
+    attempted_at = fields.Datetime(required=True)
+    processed_at = fields.Datetime()
+    mail_id = fields.Many2one('mail.mail', ondelete='set null')
+    recipient_email_snapshot = fields.Char()
+    state = fields.Selection([(x, x.title()) for x in ('queued', 'sent', 'failed', 'skipped', 'cancelled')], required=True)
+    failure_reason = fields.Text()
+    _attempt_unique = models.Constraint('UNIQUE(notification_id, attempt_number)', 'Attempt already recorded.')
 
 
 class Mail(models.Model):

@@ -221,6 +221,8 @@ class TestNotifications(ReviewFixtures, TransactionCase):
             n.with_user(self.users['manager']).with_context(allowed_company_ids=self.company_a.ids).action_retry()
         self.assertEqual(n.state, 'queued')
         self.assertEqual(n.attempt_count, 2)
+        self.assertEqual(len(n.attempt_ids), 2)
+        self.assertEqual(n.attempt_ids[0].state, 'failed')
         self.assertNotEqual(old_mail, n.mail_id)
         self.assertEqual(old_mail.state, 'cancel')
         with self.assertRaises(UserError):

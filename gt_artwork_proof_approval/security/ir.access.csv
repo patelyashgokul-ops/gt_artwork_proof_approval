@@ -31,3 +31,7 @@ gt_notification_user,Artwork notifications user,gt.artwork.notification,group_us
 gt_notification_designer,Artwork notifications designer,gt.artwork.notification,group_designer,r,"[('proof_id.designer_id', '=', user.id)]"
 gt_notification_production,Artwork notifications production,gt.artwork.notification,group_production,r,"[('recipient_user_id', '=', user.id)]"
 gt_notification_policy_manager,Artwork notification policy,gt.artwork.notification.policy,group_manager,crud,
+gt_notification_attempt_manager,Artwork attempts manager,gt.artwork.notification.attempt,group_manager,r,
+gt_notification_attempt_user,Artwork attempts user,gt.artwork.notification.attempt,group_user,r,"[('notification_id.proof_id.responsible_id', '=', user.id)]"
+gt_notification_attempt_designer,Artwork attempts designer,gt.artwork.notification.attempt,group_designer,r,"[('notification_id.proof_id.designer_id', '=', user.id)]"
+gt_notification_attempt_production,Artwork attempts production,gt.artwork.notification.attempt,group_production,r,"[('notification_id.recipient_user_id', '=', user.id)]"

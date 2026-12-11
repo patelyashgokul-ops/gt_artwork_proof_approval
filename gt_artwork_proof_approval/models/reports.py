@@ -27,7 +27,7 @@ def authorized(env, kind, ids):
         elif kind == 'production_release' and user.has_group(PREFIX + 'group_production') and not user.has_group(PREFIX + 'group_manager'):
             # Production access derives from a readable, exact historical binding.
             jobs = env['mrp.production'].search([('company_id', '=', doc.company_id.id),
-                                               ('gt_artwork_binding_id.release_id', '=', doc.id)])
+                                               ('gt_artwork_binding_ids.release_id', '=', doc.id)])
             if not jobs:
                 raise AccessError('No authorized manufacturing binding for this release.')
         else:
@@ -76,7 +76,7 @@ class ProductionReport(models.AbstractModel):
     def _get_report_values(self, docids, data=None):
         docs = authorized(self.env, 'production_release', docids)
         jobs = {doc.id: self.env['mrp.production'].search([('company_id', '=', doc.company_id.id),
-                ('gt_artwork_binding_id.release_id', '=', doc.id)]) for doc in docs}
+                ('gt_artwork_binding_ids.release_id', '=', doc.id)]) for doc in docs}
         return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
                 'generated_at': fields.Datetime.now(), 'report_kind': 'production_release', 'production_jobs': jobs}
 
@@ -119,3 +119,9 @@ class Proof(models.Model):
         self.check_access('read')
         return {'type': 'ir.actions.act_window', 'name': 'Approval Certificates', 'res_model': 'gt.artwork.approval',
                 'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id), ('decision', '=', 'approved')]}
+
+    def action_production_releases(self):
+        self.ensure_one()
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'name': 'Production Releases', 'res_model': 'gt.artwork.release',
+                'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)]}

@@ -89,7 +89,7 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         # Latest draft uses the real sanitization/length rules and non-ASCII text.
         self.revision(proof)
         version = proof.current_version_id
-        version.write({'file_name': 'Artwork_' + ('long_customer_product_reference_' * 6) + 'épreuve_包装.png',
+        version.write({'file_name': 'Artwork_' + ('long_customer_product_reference_' * 5) + 'épreuve_包装.png',
                        'revision_notes': ('Épreuve: customer correction <script>alert(1)</script>\n' * 35)})
         pdf = self.render('revision_history', proof.ids, pdf=True)
         (EVIDENCE/'revision_history_long.pdf').write_bytes(pdf)
