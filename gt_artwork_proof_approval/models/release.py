@@ -207,6 +207,10 @@ class ProofRelease(models.Model):
         with self.env.cr.savepoint():
             self._lock()
             if self.state == 'released' and self.release_id.effective:
+                result = self.env['gt.artwork.readiness']._evaluate(True, self, self.company_id, self.product_id,
+                    self.partner_id, self.sale_order_line_id, integrity=True)
+                if not result['ready']:
+                    raise UserError(result['explanation'])
                 return self.release_id
             self._check_relations()
             result = self.env['gt.artwork.readiness']._evaluate(True, self, self.company_id, self.product_id,
@@ -241,7 +245,9 @@ class ProofRelease(models.Model):
             if confirmed is not True:
                 raise UserError('Review manufacturing impact and explicitly confirm the revision.')
             reason = text_value(reason)
-            jobs = self.env['mrp.production'].sudo().search([('gt_artwork_proof_id', '=', self.id)], order='id')
+            jobs = self.env['mrp.production'].sudo().search([('company_id', '=', self.company_id.id)], order='id').filtered(
+                lambda p: p.gt_artwork_proof_id == self or (
+                    self.sale_order_line_id and self.sale_order_line_id in p._artwork_sources()))
             jobs._artwork_lock_rows()
             conflicts = jobs.filtered(lambda p: p.state not in ('done', 'cancel') and p._artwork_started())
             if conflicts:

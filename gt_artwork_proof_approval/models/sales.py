@@ -17,7 +17,7 @@ class ProductTemplate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for values in vals_list:
-            self._artwork_configuration_authority(values)
+            self._artwork_configuration_authority({k: v for k, v in values.items() if v})
         return super().create(vals_list)
 
     def write(self, values):
@@ -37,6 +37,8 @@ class SaleLine(models.Model):
     gt_artwork_release_id = fields.Many2one('gt.artwork.release', compute='_compute_artwork')
     gt_artwork_production_ready = fields.Boolean(compute='_compute_artwork', string='Artwork Ready')
     gt_artwork_block_reason = fields.Char(compute='_compute_artwork')
+
+    _artwork_proof_unique = models.Constraint('UNIQUE(gt_artwork_proof_id)', 'A proof can be effective for only one sales line.')
 
     def _artwork_lock(self):
         self.check_access('write')

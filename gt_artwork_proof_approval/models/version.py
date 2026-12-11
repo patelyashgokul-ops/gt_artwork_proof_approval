@@ -155,6 +155,16 @@ class ArtworkVersion(models.Model):
                     'proof_id': proof.id, 'version_id': self.id, 'company_id': self.company_id.id,
                     'user_id': self.env.uid, 'event_datetime': fields.Datetime.now(),
                     'event_type': 'file_integrity_failure', 'description': 'Stored artwork integrity verification failed.'})
+                # Use the real activity API on committed records only. The
+                # independent notification transaction never commits business
+                # changes made by the rejected production/release operation.
+                for user in managers:
+                    domain = [('res_model', '=', 'gt.artwork.proof'), ('res_id', '=', proof.id),
+                              ('user_id', '=', user.id), ('summary', '=', 'Artwork integrity failure')]
+                    if not env['mail.activity'].search_count(domain):
+                        env['gt.artwork.proof'].browse(proof.id).with_context(mail_activity_quick_update=True).activity_schedule(
+                            'mail.mail_activity_data_todo', user_id=user.id, summary='Artwork integrity failure',
+                            note='Production and artwork retrieval are blocked. Investigate stored artwork integrity.')
             cr.commit()
 
     @api.constrains('previous_version_id', 'proof_id', 'version_number')

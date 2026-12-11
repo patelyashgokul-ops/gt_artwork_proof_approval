@@ -23,7 +23,6 @@ gt_release_user,Release owner,gt.artwork.release,group_user,r,"[('proof_id.respo
 gt_release_designer,Release designer,gt.artwork.release,group_designer,r,"[('proof_id.designer_id', '=', user.id)]"
 gt_revocation_manager,Release revocation manager,gt.artwork.release.revocation,group_manager,r,
 gt_binding_manager,Binding manager,gt.artwork.production.binding,group_manager,r,
-gt_binding_production,Binding production,gt.artwork.production.binding,group_production,r,
 gt_hold_manager,Hold manager,gt.artwork.production.hold,group_manager,r,
 gt_resolution_manager,Hold resolution manager,gt.artwork.hold.resolution,group_manager,r,
 gt_operation_manager,Artwork operation manager,gt.artwork.operation.wizard,group_manager,crud,

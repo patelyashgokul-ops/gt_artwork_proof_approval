@@ -76,6 +76,11 @@ class Production(models.Model):
     gt_artwork_bound_at = fields.Datetime(related='gt_artwork_binding_id.bound_at')
     gt_artwork_file_name = fields.Char(related='gt_artwork_binding_id.file_name_snapshot')
     gt_artwork_checksum = fields.Char(related='gt_artwork_binding_id.file_checksum_snapshot')
+    gt_artwork_reference = fields.Char(related='gt_artwork_binding_id.artwork_reference_snapshot')
+    gt_artwork_version_name = fields.Char(related='gt_artwork_binding_id.artwork_version_snapshot')
+    gt_artwork_release_reference = fields.Char(related='gt_artwork_binding_id.release_id.name')
+    gt_artwork_release_date = fields.Datetime(related='gt_artwork_binding_id.release_id.released_at')
+    gt_artwork_approval_date = fields.Datetime(related='gt_artwork_binding_id.release_id.approval_datetime_snapshot')
     gt_artwork_started_at = fields.Datetime(readonly=True, copy=False)
     gt_artwork_status = fields.Char(compute='_compute_artwork', string='Artwork Status', search='_search_artwork_status')
     gt_artwork_ready = fields.Boolean(compute='_compute_artwork', search='_search_artwork_ready')
@@ -201,6 +206,8 @@ class Production(models.Model):
             line = self.env['sale.order.line'].sudo().browse(values.get('sale_line_id'))
             values['gt_artwork_required'] = bool(product.gt_artwork_required or line.gt_artwork_required)
             values['gt_artwork_requirement_locked'] = True
+            values.update(gt_artwork_partner_id=False, gt_artwork_proof_id=False,
+                          gt_artwork_binding_id=False, gt_artwork_started_at=False)
             prepared.append(values)
         with self.env.cr.savepoint():
             jobs = super().create(prepared)
@@ -298,6 +305,8 @@ class Production(models.Model):
         text_value(reason)
         with self.env.cr.savepoint():
             self._artwork_locks()
+            if not self.gt_artwork_required and not any(self._artwork_sources().mapped('gt_artwork_required')):
+                raise UserError('Artwork holds apply to artwork-required manufacturing orders.')
             if self.state in ('done', 'cancel'):
                 raise UserError('Completed and cancelled jobs retain historical artwork evidence.')
             if not resolve:
@@ -389,6 +398,14 @@ class Production(models.Model):
 class Workorder(models.Model):
     _inherit = 'mrp.workorder'
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        with self.env.cr.savepoint():
+            for values in vals_list:
+                if values.get('state') in ('progress', 'done') or values.get('qty_produced', 0) > 0:
+                    self.env['mrp.production'].browse(values.get('production_id'))._artwork_gate()
+            return super().create(vals_list)
+
     def button_start(self, raise_on_invalid_state=False):
         with self.env.cr.savepoint():
             self.production_id._artwork_gate()
@@ -410,6 +427,16 @@ class Workorder(models.Model):
 
 class StockMove(models.Model):
     _inherit = 'stock.move'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        with self.env.cr.savepoint():
+            for values in vals_list:
+                if values.get('picked') or values.get('state') == 'done':
+                    jobs = self.env['mrp.production'].browse([v for k, v in values.items()
+                        if k in ('production_id', 'raw_material_production_id') and v])
+                    jobs._artwork_gate()
+            return super().create(vals_list)
 
     def _artwork_productions(self):
         return self.raw_material_production_id | self.production_id

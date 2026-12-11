@@ -18,6 +18,7 @@ class TestArtworkProduction(ArtworkFixtures, TransactionCase):
         super().setUpClass()
         for role in ('manager', 'production'):
             cls.users[role].write({'group_ids': [Command.link(cls.env.ref('mrp.group_mrp_user').id)]})
+        cls.users['manager'].write({'group_ids': [Command.link(cls.env.ref('product.group_product_manager').id)]})
         cls.product.with_user(cls.users['manager']).write({'gt_artwork_required': True, 'gt_artwork_instructions': 'Synthetic print brief'})
         cls.bom = cls.env['mrp.bom'].with_company(cls.company_a).create({
             'product_tmpl_id': cls.product.product_tmpl_id.id, 'product_qty': 1,
