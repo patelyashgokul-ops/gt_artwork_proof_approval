@@ -75,10 +75,12 @@ class Release(models.Model):
     approval_datetime_snapshot = fields.Datetime(required=True)
     approver_name_snapshot = fields.Char(required=True)
     effective = fields.Boolean(compute='_compute_effective', search='_search_effective')
+    revocation_ids = fields.One2many('gt.artwork.release.revocation', 'release_id', readonly=True)
 
     _cycle_unique = models.Constraint('UNIQUE(proof_id, approval_cycle)', 'A release already exists for this approval cycle.')
     _name_unique = models.Constraint('UNIQUE(company_id, name)', 'Release reference must be unique.')
 
+    @api.depends('revocation_ids', 'proof_id.release_id', 'proof_id.state')
     def _compute_effective(self):
         revoked = self.env['gt.artwork.release.revocation'].sudo().search([('release_id', 'in', self.ids)]).release_id
         for record in self:
@@ -188,7 +190,7 @@ class Readiness(models.AbstractModel):
 class ProofRelease(models.Model):
     _inherit = 'gt.artwork.proof'
     release_id = fields.Many2one('gt.artwork.release', readonly=True, copy=False, check_company=True, ondelete='restrict')
-    release_ids = fields.One2many('gt.artwork.release', 'proof_id', readonly=True)
+    release_ids = fields.One2many('gt.artwork.release', 'proof_id', string='Release History', readonly=True)
 
     def action_release_for_production(self):
         manager(self)

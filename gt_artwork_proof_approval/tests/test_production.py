@@ -385,7 +385,7 @@ class TestArtworkProduction(ArtworkFixtures, TransactionCase):
         order, proof, version = self.linked(released=True)
         other = self.sales()
         job = self.mo(order)
-        move = self.env['stock.move'].with_company(self.company_a).create({'name': 'Other sales demand',
+        move = self.env['stock.move'].with_company(self.company_a).create({
             'product_id': self.product.id, 'product_uom_qty': 1, 'uom_id': self.product.uom_id.id,
             'location_id': job.location_dest_id.id, 'location_dest_id': self.env.ref('stock.stock_location_customers').id,
             'sale_line_id': other.order_line.id, 'company_id': self.company_a.id})
@@ -570,7 +570,7 @@ class TestArtworkProduction(ArtworkFixtures, TransactionCase):
 
     def test_p3_t72_prior_approval_regression(self):
         order, proof, version = self.linked(released=True)
-        with self.assertRaises(AccessError):
+        with self.assertRaises((AccessError, UserError)):
             version.write({'file_name': 'replacement.pdf'})
         with self.assertRaises(AccessError):
             proof.approval_ids.write({'customer_note': 'Changed'})

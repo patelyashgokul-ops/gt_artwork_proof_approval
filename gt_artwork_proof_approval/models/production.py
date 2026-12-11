@@ -70,6 +70,7 @@ class Production(models.Model):
     gt_artwork_proof_id = fields.Many2one('gt.artwork.proof', string='Artwork Proof', readonly=True, copy=False, ondelete='restrict', check_company=True)
     gt_artwork_binding_id = fields.Many2one('gt.artwork.production.binding', readonly=True, copy=False, ondelete='restrict', check_company=True)
     gt_artwork_binding_ids = fields.One2many('gt.artwork.production.binding', 'production_id', readonly=True)
+    gt_artwork_hold_ids = fields.One2many('gt.artwork.production.hold', 'production_id', readonly=True)
     gt_artwork_version_id = fields.Many2one(related='gt_artwork_binding_id.version_id', string='Released Version')
     gt_artwork_release_id = fields.Many2one(related='gt_artwork_binding_id.release_id', string='Production Release')
     gt_artwork_approval_id = fields.Many2one(related='gt_artwork_binding_id.approval_id')
@@ -163,7 +164,8 @@ class Production(models.Model):
             result.update(ready=False, code='customer_mismatch', explanation='A manager must associate a proof and explicit intended customer.')
         return result
 
-    @api.depends('gt_artwork_binding_id', 'gt_artwork_proof_id.state', 'gt_artwork_required', 'sale_line_id')
+    @api.depends('gt_artwork_binding_id', 'gt_artwork_proof_id.state', 'gt_artwork_required', 'sale_line_id',
+                 'gt_artwork_hold_ids.resolution_ids', 'gt_artwork_proof_id.release_id')
     def _compute_artwork(self):
         for job in self:
             result = job._artwork_result()
@@ -198,7 +200,7 @@ class Production(models.Model):
         prepared = []
         for original in vals_list:
             values = dict(original)
-            if PROTECTED & values.keys():
+            if any(k.startswith('gt_artwork_') for k in values):
                 raise AccessError('Manufacturing artwork identity requires controlled association.')
             if values.get('state') in ('progress', 'to_close', 'done') or values.get('qty_producing'):
                 raise UserError('Create a planned manufacturing order before recording production.')
@@ -210,12 +212,14 @@ class Production(models.Model):
                           gt_artwork_binding_id=False, gt_artwork_started_at=False)
             prepared.append(values)
         with self.env.cr.savepoint():
-            jobs = super().create(prepared)
+            clean = self.with_context({k: v for k, v in self.env.context.items()
+                if not k.startswith('default_gt_artwork_') and k not in ('default_state', 'default_qty_producing')})
+            jobs = super(Production, clean).create(prepared)
             jobs._artwork_sync()
             return jobs
 
     def write(self, values):
-        if PROTECTED & values.keys():
+        if any(k.startswith('gt_artwork_') for k in values):
             raise AccessError('Manufacturing artwork requirement and evidence are controlled.')
         with self.env.cr.savepoint():
             if {'product_id', 'company_id', 'sale_line_id'} & values.keys():
@@ -444,6 +448,11 @@ class StockMove(models.Model):
     def write(self, values):
         with self.env.cr.savepoint():
             productions = self._artwork_productions()
+            if {'raw_material_production_id', 'production_id'} & values.keys():
+                for move in self:
+                    if any(p.gt_artwork_required for p in move._artwork_productions()) and any(
+                            key in values and values[key] != move[key].id for key in ('raw_material_production_id', 'production_id')):
+                        raise AccessError('Artwork manufacturing moves cannot be detached or reassigned.')
             if values.get('state') == 'done' or values.get('picked') or ('quantity' in values and any(self.mapped('picked'))):
                 productions._artwork_gate()
             if {'raw_material_production_id', 'production_id', 'product_id', 'sale_line_id', 'move_dest_ids'} & values.keys():
@@ -464,8 +473,11 @@ class StockMoveLine(models.Model):
         with self.env.cr.savepoint():
             if values.get('picked') or values.get('state') == 'done' or ('quantity' in values and any(self.mapped('picked'))):
                 self.move_id._artwork_productions()._artwork_gate()
-            if {'move_id', 'product_id'} & values.keys() and any(p.gt_artwork_required for p in self.move_id._artwork_productions()):
-                raise AccessError('Artwork manufacturing move lines cannot be reassigned.')
+            if {'move_id', 'product_id'} & values.keys():
+                for line in self:
+                    if any(p.gt_artwork_required for p in line.move_id._artwork_productions()) and any(
+                            key in values and values[key] != line[key].id for key in ('move_id', 'product_id')):
+                        raise AccessError('Artwork manufacturing move lines cannot be reassigned.')
             return super().write(values)
 
     @api.model_create_multi
@@ -475,4 +487,16 @@ class StockMoveLine(models.Model):
                 move = self.env['stock.move'].browse(values.get('move_id'))
                 if values.get('picked') or move.picked or move.state == 'done':
                     move._artwork_productions()._artwork_gate()
+            return super().create(vals_list)
+
+
+class WorkcenterProductivity(models.Model):
+    _inherit = 'mrp.workcenter.productivity'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        with self.env.cr.savepoint():
+            for values in vals_list:
+                if values.get('workorder_id'):
+                    self.env['mrp.workorder'].browse(values['workorder_id']).production_id._artwork_gate()
             return super().create(vals_list)
