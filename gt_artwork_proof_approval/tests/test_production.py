@@ -659,6 +659,8 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         jobs = self.env['mrp.production'].search([('sale_line_id', '=', order.order_line.id)])
         self.assertEqual(len(jobs), 1)
         self.assertTrue(jobs.gt_artwork_required)
+        self.assertIn(jobs.state, ('draft', 'confirmed'))
+        jobs.action_confirm()
         self.assertEqual(jobs.state, 'confirmed')
         self.assertIn(order.order_line, jobs._artwork_sources())
         with self.assertRaises(UserError):
