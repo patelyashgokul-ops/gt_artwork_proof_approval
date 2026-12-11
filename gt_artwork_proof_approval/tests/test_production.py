@@ -11,8 +11,7 @@ from odoo.tools import BinaryBytes
 from .common import ArtworkFixtures, MODULE
 
 
-@tagged('post_install', '-at_install')
-class TestArtworkProduction(ArtworkFixtures, TransactionCase):
+class ProductionFixtures(ArtworkFixtures):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -81,6 +80,9 @@ class TestArtworkProduction(ArtworkFixtures, TransactionCase):
                             [BinaryBytes(b'corrupt storage').to_base64(), version.id])
         version.invalidate_recordset()
 
+
+@tagged('post_install', '-at_install')
+class TestArtworkProduction(ProductionFixtures, TransactionCase):
     def test_p3_t01_product_configuration(self):
         self.assertTrue(self.product.gt_artwork_required)
         with self.assertRaises(AccessError):
@@ -614,3 +616,67 @@ class TestArtworkProduction(ArtworkFixtures, TransactionCase):
             job.action_start()
         self.assertEqual(job.gt_artwork_checksum, checksum)
         self.assertEqual(job.state, 'confirmed')
+
+    def test_mto_sales_procurement(self):
+        warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.company_a.id)], limit=1)
+        warehouse.manufacture_to_resupply = True
+        mto = self.env.ref('stock.route_warehouse0_mto').with_context(active_test=False)
+        mto.active = True
+        self.product.sudo().write({'route_ids': [Command.set((mto | warehouse.manufacture_pull_id.route_id).ids)]})
+        order = self.sales(qty=2)
+        order.write({'warehouse_id': warehouse.id})
+        order.action_confirm()
+        jobs = self.env['mrp.production'].search([('sale_line_id', '=', order.order_line.id)])
+        self.assertEqual(len(jobs), 1)
+        self.assertTrue(jobs.gt_artwork_required)
+        self.assertEqual(jobs.state, 'confirmed')
+        self.assertIn(order.order_line, jobs._artwork_sources())
+        with self.assertRaises(UserError):
+            jobs.action_start()
+
+    def test_real_completion_backorder(self):
+        job, proof, version = self.bound(qty=2)
+        self.env['mrp.bom.line'].create({'bom_id': self.bom.id, 'product_id': self.product_other.id, 'product_qty': 1})
+        # Use an actual MO containing component moves rather than helper-only snapshots.
+        second = self.mo(proof.sale_order_id, qty=2)
+        second._artwork_associate(proof, self.customer_a, 'Partial batch')
+        second.write({'qty_producing': 1})
+        second.with_context(mo_ids_to_backorder=second.ids).button_mark_done()
+        self.assertEqual(second.state, 'done')
+        child = second.production_group_id.production_ids - second
+        self.assertEqual(len(child), 1)
+        self.assertTrue(child.gt_artwork_required)
+        self.assertEqual(child.gt_artwork_binding_id.sudo().release_id, proof.release_id)
+
+    def test_scenario_b_wrong_version_no_stock_change(self):
+        order, proof, v1 = self.linked(approved=False)
+        self.decision(proof, v1, 'changes_requested', 'Wrong label')
+        v2 = self.upload(proof, 'png', revision_notes='Correct label')
+        proof.action_submit()
+        self.decision(proof, v2)
+        proof._release('Correct version released')
+        job = self.mo(order)
+        job._artwork_associate(proof, self.customer_a, 'Correct initial binding')
+        # Simulate a stale binding snapshot at the storage boundary for the gate test.
+        binding = job.gt_artwork_binding_id.sudo()
+        self.env.cr.execute('UPDATE gt_artwork_production_binding SET version_id=%s WHERE id=%s', [v1.id, binding.id])
+        binding.invalidate_recordset()
+        before = job.move_finished_ids.mapped('quantity')
+        with self.assertRaises(UserError):
+            job.button_mark_done()
+        self.assertEqual(job.state, 'confirmed')
+        self.assertEqual(job.move_finished_ids.mapped('quantity'), before)
+
+    def test_scenario_f_company_association(self):
+        job, proof, version = self.bound()
+        job_b = self.as_role('mrp.production', 'manager_b')
+        self.users['manager_b'].write({'group_ids': [Command.link(self.env.ref('mrp.group_mrp_user').id)]})
+        production_b = job_b.create({'product_id': self.product_b.id, 'product_qty': 1})
+        with self.assertRaises((AccessError, UserError)):
+            production_b._artwork_associate(proof.with_user(self.users['manager_b']), self.customer_a, 'Forbidden cross-company')
+
+    def test_context_defaults_cannot_forge_binding(self):
+        job = self.as_role('mrp.production').with_context(default_gt_artwork_required=False, default_state='done').create({
+            'product_id': self.product.id, 'product_qty': 1})
+        self.assertTrue(job.gt_artwork_required)
+        self.assertEqual(job.state, 'draft')
