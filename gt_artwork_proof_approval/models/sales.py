@@ -155,6 +155,16 @@ class SaleLine(models.Model):
             super(SaleLine, self).write({'gt_artwork_proof_id': False})
             return self.action_create_artwork_proof()
 
+    def action_replace_artwork_proof(self):
+        self.ensure_one()
+        if not self.env.user.has_group(MANAGER):
+            raise AccessError('An Artwork Manager is required.')
+        self.check_access('write')
+        return {'type': 'ir.actions.act_window', 'name': 'Replace Cancelled Artwork Proof',
+                'res_model': 'gt.artwork.operation.wizard', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_operation': 'replace', 'default_sale_line_id': self.id,
+                            'default_company_id': self.company_id.id}}
+
 
 class SalesOrder(models.Model):
     _inherit = 'sale.order'
