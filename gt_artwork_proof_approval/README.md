@@ -25,6 +25,8 @@ Ownership and sales references remain frozen after the first submission.
 Cancellation is manager controlled. Requests retain their audit history;
 archive them instead of deleting them. Explicit deletion of an unused current
 draft preserves audit descriptions and never reuses its allocated number.
+Deleting an unsubmitted revision restores the prior submitted version and its
+existing In Review state without changing the original submission identity/time.
 
 Approved/released states are reserved data values. Phase 1 exposes no action
 to enter them, approve as a customer, reopen them, or release to production.
