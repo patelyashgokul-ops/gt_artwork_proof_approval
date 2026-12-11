@@ -1,4 +1,5 @@
 from odoo import fields, models
+from odoo.exceptions import AccessError
 
 
 class RevisionWizard(models.TransientModel):
@@ -19,3 +20,8 @@ class RevisionWizard(models.TransientModel):
         self.proof_id._request_revision(self.reason, self.file_name, self.file_data, self.revision_notes)
         self.unlink()
         return {'type': 'ir.actions.act_window_close'}
+
+    def _export_rows(self, fields, *, _is_toplevel_call=True):
+        if any(path and path[0].split('@')[0].split('.')[0] == 'file_data' for path in fields):
+            raise AccessError('Artwork bytes cannot be exported.')
+        return super()._export_rows(fields, _is_toplevel_call=_is_toplevel_call)

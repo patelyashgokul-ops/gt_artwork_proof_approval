@@ -135,7 +135,10 @@ class ArtworkVersion(models.Model):
         # An independent committed mail queue is essential: notifications in the
         # rejected approval transaction would be rolled back with the evidence.
         proof = self.proof_id
-        recipient = proof.responsible_id.email
+        managers = self.env['res.users'].sudo().search([
+            ('active', '=', True), ('company_ids', 'in', self.company_id.id),
+            ('group_ids', 'in', self.env.ref('gt_artwork_proof_approval.group_manager').id)])
+        recipient = ','.join(set((managers | proof.responsible_id).mapped('email')) - {False, ''})
         with self.env.registry.cursor() as cr:
             env = api.Environment(cr, SUPERUSER_ID, {})
             if recipient:

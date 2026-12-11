@@ -27,6 +27,7 @@ class ArtworkReview(models.Model):
 
     reviewer_partner_ids = fields.Many2many('res.partner', 'gt_artwork_reviewer_rel', 'proof_id', 'partner_id',
                                            string='Authorized Reviewers', copy=False)
+    customer_organization_id = fields.Many2one(related='partner_id.commercial_partner_id', string='Customer Organization')
     review_requested_at = fields.Datetime(readonly=True, copy=False)
     review_requested_by = fields.Many2one('res.users', readonly=True, copy=False, ondelete='restrict')
     review_deadline = fields.Date(default=lambda s: fields.Date.context_today(s) + timedelta(days=3))
@@ -101,12 +102,15 @@ class ArtworkReview(models.Model):
     @api.model
     def _review_domain(self):
         user = self.env.user
-        if not user.active or not user.has_group('base.group_portal') or not user.share:
+        if not user.active or not user.partner_id.active or not user.has_group('base.group_portal') or not user.share:
             raise AccessError('Artwork is unavailable.')
         partner = user.partner_id
-        return [('active', '=', True), ('reviewer_partner_ids', 'in', partner.id),
+        domain = [('active', '=', True), ('reviewer_partner_ids', 'in', partner.id),
                 ('partner_id.commercial_partner_id', '=', partner.commercial_partner_id.id),
                 ('company_id', 'in', user.company_ids.ids), ('submitted_once', '=', True)]
+        if partner.company_id:
+            domain.append(('company_id', '=', partner.company_id.id))
+        return domain
 
     @api.model
     def _portal_proof(self, proof_id, lock=False):

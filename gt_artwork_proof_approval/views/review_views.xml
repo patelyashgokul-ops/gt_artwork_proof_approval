@@ -16,7 +16,7 @@
                 </div>
             </xpath>
             <xpath expr="//notebook" position="inside">
-                <page string="Authorized Reviewers"><field name="reviewer_partner_ids" widget="many2many_tags" readonly="not id" groups="gt_artwork_proof_approval.group_manager"/>
+                <page string="Authorized Reviewers"><field name="customer_organization_id" readonly="1"/><field name="reviewer_partner_ids" widget="many2many_tags" domain="[('commercial_partner_id', '=', customer_organization_id), ('company_id', 'in', [False, company_id])]" readonly="not id" groups="gt_artwork_proof_approval.group_manager"/>
                     <p>Only explicitly authorized active portal contacts of this customer may review. Additional contacts require manager authorization.</p></page>
                 <page string="Customer Review"><group><field name="review_deadline" readonly="state != 'draft'"/><field name="approval_cycle"/>
                     <field name="review_requested_at"/><field name="review_requested_by"/><field name="last_customer_response_at"/>
