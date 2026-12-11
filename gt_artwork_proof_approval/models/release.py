@@ -190,7 +190,8 @@ class Readiness(models.AbstractModel):
             if integrity:
                 version.with_context(bin_size=False)._verify_integrity()
         except ValidationError:
-            _logger.error('manufacturing_integrity_failure proof=%s version=%s actor=%s', proof.id, version.id, self.env.uid)
+            if integrity:
+                _logger.error('manufacturing_integrity_failure proof=%s version=%s actor=%s', proof.id, version.id, self.env.uid)
             return block('file_integrity_failure', 'Integrity Failure: contact the artwork manager. Production and download are blocked.')
         result.update(ready=True)
         return block('ready', 'Released for Production' if need_release else 'Customer approved')

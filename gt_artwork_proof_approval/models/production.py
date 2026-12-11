@@ -158,6 +158,10 @@ class Production(models.Model):
             integrity=integrity, historical=historical)
         if required and len(sources) > 1:
             result.update(ready=False, code='source_ambiguous', explanation='Multiple sales demands require standard Odoo order separation before artwork production.')
+        if required and len(sources) == 1 and sources.company_id != job.company_id:
+            result.update(ready=False, code='company_mismatch', explanation='Manufacturing and originating sales demand belong to different companies.')
+        if required and len(sources) == 1 and sources.product_id != job.product_id:
+            result.update(ready=False, code='product_mismatch', explanation='Manufacturing and originating sales demand require the exact same product variant.')
         if required and len(sources) == 1 and sources.order_id.state == 'cancel' and not historical:
             result.update(ready=False, code='release_invalid', explanation='Originating sales demand is cancelled.')
         if required and not sources and not job.gt_artwork_partner_id:
