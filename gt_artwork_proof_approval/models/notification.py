@@ -2,6 +2,7 @@
 import hashlib
 import logging
 from datetime import timedelta
+from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -70,6 +71,11 @@ class Notification(models.Model):
                 or (user.partner_id.company_id and user.partner_id.company_id != p.company_id)):
             return False
         if self.notification_type in CUSTOMER:
+            company = p.company_id.sudo()
+            if self.notification_type == 'review_reminder' and not company.gt_artwork_reminder_enabled:
+                return False
+            if self.notification_type == 'overdue_reminder' and not company.gt_artwork_overdue_reminder_enabled:
+                return False
             return (p.active and p.state == 'in_review' and p.current_version_id == self.version_id
                 and self.version_id.state == 'submitted' and p.approval_cycle == self.approval_cycle
                 and self.version_id.approval_cycle == self.approval_cycle
@@ -80,9 +86,12 @@ class Notification(models.Model):
         if user.share:
             return False
         try:
-            p.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
             if self.production_id:
                 self.production_id.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
+                if not user.has_group('gt_artwork_proof_approval.group_production'):
+                    p.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
+            else:
+                p.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
         except AccessError:
             return False
         if self.notification_type == 'manager_escalation':
@@ -130,11 +139,12 @@ class Notification(models.Model):
                 'next_retry_at': now + timedelta(minutes=15 * max(1, self.attempt_count))})
 
     @api.model
-    def _schedule(self, proof, kind, user, version=None, event=None, occurrence=0, activity=False):
+    def _schedule(self, proof, kind, user, version=None, event=None, occurrence=0, activity=False, production=None):
         proof.ensure_one()
         # Caller owns the proof lock. Integrity reporting uses a separate advisory lock.
         version = version or proof.current_version_id
-        identity = (proof.id, proof.approval_cycle, version.id, kind, user.id, occurrence,
+        production = production or (event.production_id if event else self.env['mrp.production'])
+        identity = (proof.id, proof.approval_cycle, version.id, kind, user.id, occurrence, production.id,
                     event.id if event else 0, proof.release_id.id)
         key = hashlib.sha256(repr(identity).encode()).hexdigest()
         existing = self.sudo().search([('company_id', '=', proof.company_id.id), ('deduplication_key', '=', key)], limit=1)
@@ -147,14 +157,22 @@ class Notification(models.Model):
             'recipient_user_id': user.id, 'recipient_partner_id': user.partner_id.id,
             'recipient_email_snapshot': user.partner_id.email, 'scheduled_at': fields.Datetime.now(),
             'deduplication_key': key, 'release_id': proof.release_id.id,
-            'production_id': event.production_id.id if event else False, 'event_id': event.id if event else False,
-            'message_snapshot': event.description if event else 'Please review the artwork approval deadline.',
+            'production_id': production.id, 'event_id': event.id if event else False,
+            'message_snapshot': event.description if event else (
+                f'Approval follow-up required. Days overdue: {max(0, (proof.company_id._artwork_today() - proof.review_deadline).days)}.'
+                if proof.review_deadline else 'Please review the artwork approval deadline.'),
             'occurrence': occurrence})
         if activity and record._relevant():
-            item = proof.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
-                'mail.mail_activity_data_todo', user_id=user.id, summary=record.name,
-                note='Artwork follow-up required. Open the artwork record for the authorized details.')
-            record._update({'activity_id': item.id})
+            try:
+                with self.env.cr.savepoint():
+                    item = proof.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
+                        'mail.mail_activity_data_todo', user_id=user.id, summary=record.name,
+                        note=Markup('<p>{} / {} / {}</p><p>Deadline: {}</p><p>{}</p><a href="{}">Open artwork</a>').format(
+                            proof.name, proof.partner_id.name, version.name, proof.review_deadline,
+                            record.message_snapshot, record._review_url()))
+                    record._update({'activity_id': item.id})
+            except (AccessError, UserError):
+                _logger.warning('Artwork follow-up activity could not be created notification=%s', record.id)
         record._queue()
         self.env['gt.artwork.event']._record_event(proof, 'notification_scheduled',
             f'Notification #{record.id} scheduled: {kind}. Transport delivery is not confirmed.', version)
@@ -171,7 +189,7 @@ class Notification(models.Model):
         user = proof.company_id.sudo().gt_artwork_manager_id
         if not user:
             user = proof.responsible_id
-        if not user.has_group('gt_artwork_proof_approval.group_manager'):
+        if not user.active or proof.company_id not in user.company_ids or not user.has_group('gt_artwork_proof_approval.group_manager'):
             user = self.env['res.users'].sudo().search([('active', '=', True), ('share', '=', False),
                 ('company_ids', 'in', proof.company_id.id),
                 ('group_ids', 'in', self.env.ref('gt_artwork_proof_approval.group_manager').id)], order='id', limit=1)
@@ -205,7 +223,9 @@ class Notification(models.Model):
             self._close_activities(p, ['correction_requested'])
         if event.event_type == 'release_created':
             self._close_activities(p, ['artwork_approved'])
-        self._cancel_obsolete(p)
+        if event.event_type in ('artwork_approved', 'changes_requested', 'proof_cancelled', 'revision_requested',
+                                'reviewer_removed', 'version_uploaded', 'version_submitted'):
+            self._cancel_obsolete(p)
         kind = mapping.get(event.event_type)
         if not kind:
             return
@@ -217,14 +237,16 @@ class Notification(models.Model):
         users = self._manager(p)
         if kind == 'correction_requested':
             users = p.designer_id or p.responsible_id
-        if event.production_id:
-            users |= event.production_id.user_id
-        elif kind in ('production_released', 'revision_requested'):
-            jobs = self.env['mrp.production'].sudo().search([('company_id', '=', p.company_id.id), ('gt_artwork_proof_id', '=', p.id)])
-            users |= jobs.user_id
         for user in users:
             self._schedule(p, kind, user, version=event.version_id, event=event,
                            activity=kind in ('correction_requested', 'artwork_approved'))
+        if kind in ('production_released', 'revision_requested', 'production_hold', 'hold_resolved'):
+            jobs = event.production_id or self.env['mrp.production'].sudo().search([
+                ('company_id', '=', p.company_id.id), ('gt_artwork_proof_id', '=', p.id)])
+            for job in jobs:
+                user = job.user_id
+                if user and user not in users:
+                    self._schedule(p, kind, user, version=event.version_id, event=event, production=job)
 
     @api.model
     def _cron_process(self, limit=100):
@@ -314,6 +336,14 @@ class Notification(models.Model):
 
 class Mail(models.Model):
     _inherit = 'mail.mail'
+
+    def _send(self, *args, **kwargs):
+        records = self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])
+        for proof in records.proof_id.sorted('id'):
+            proof.with_context(allowed_company_ids=[proof.company_id.id])._lock()
+            self.env['gt.artwork.notification']._cancel_obsolete(proof)
+        eligible = self.filtered(lambda mail: mail.state == 'outgoing')
+        return super(Mail, eligible)._send(*args, **kwargs)
 
     def write(self, vals):
         result = super().write(vals)

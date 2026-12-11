@@ -132,39 +132,31 @@ class ArtworkVersion(models.Model):
             raise ValidationError('Artwork integrity verification failed. Contact the artwork manager.') from None
 
     def _notify_integrity_failure(self):
-        # An independent committed mail queue is essential: notifications in the
-        # rejected approval transaction would be rolled back with the evidence.
-        proof = self.proof_id
-        managers = self.env['res.users'].sudo().search([
-            ('active', '=', True), ('company_ids', 'in', self.company_id.id),
-            ('group_ids', 'in', self.env.ref('gt_artwork_proof_approval.group_manager').id)])
-        recipient = ','.join(set((managers | proof.responsible_id).mapped('email')) - {False, ''})
-        # Use an independent primary connection even when a generic binary
-        # request is dispatched on a read-only cursor/replica.
+        # This connection commits only independent FAILURE evidence for already
+        # committed records. The caller's business transaction is never committed.
+        # Uncommitted synthetic uploads are represented by operational logs only.
         with sql_db.db_connect(self.env.cr.dbname).cursor() as cr:
-            env = api.Environment(cr, SUPERUSER_ID, {})
-            if recipient:
-                env['mail.mail'].create({'subject': 'Artwork integrity failure',
-                    'body_html': f'<p>Artwork proof #{proof.id}, version #{self.id}: integrity verification failed. Investigate storage.</p>',
-                    'email_to': recipient, 'email_from': 'artwork-integrity@localhost', 'auto_delete': False})
-            # Uncommitted synthetic/initial uploads may not yet exist here.
-            cr.execute('SELECT id FROM gt_artwork_version WHERE id=%s', [self.id])
-            if cr.fetchone():
-                from .event import ArtworkEvent
-                super(ArtworkEvent, env['gt.artwork.event']).create({
-                    'proof_id': proof.id, 'version_id': self.id, 'company_id': self.company_id.id,
-                    'user_id': self.env.uid, 'event_datetime': fields.Datetime.now(),
-                    'event_type': 'file_integrity_failure', 'description': 'Stored artwork integrity verification failed.'})
-                # Use the real activity API on committed records only. The
-                # independent notification transaction never commits business
-                # changes made by the rejected production/release operation.
-                for user in managers:
-                    domain = [('res_model', '=', 'gt.artwork.proof'), ('res_id', '=', proof.id),
-                              ('user_id', '=', user.id), ('summary', '=', 'Artwork integrity failure')]
-                    if not env['mail.activity'].search_count(domain):
-                        env['gt.artwork.proof'].browse(proof.id).with_context(mail_activity_quick_update=True).activity_schedule(
-                            'mail.mail_activity_data_todo', user_id=user.id, summary='Artwork integrity failure',
-                            note='Production and artwork retrieval are blocked. Investigate stored artwork integrity.')
+            cr.execute('SELECT pg_advisory_xact_lock(%s, %s)', [9504, self.id])
+            cr.execute('SELECT company_id FROM gt_artwork_version WHERE id=%s', [self.id])
+            row = cr.fetchone()
+            if not row:
+                return
+            env = api.Environment(cr, self.env.uid, {'allowed_company_ids': [row[0]]})
+            version = env['gt.artwork.version'].sudo().browse(self.id)
+            proof = version.proof_id
+            service = env['gt.artwork.notification'].sudo()
+            existing = service.search_count([('company_id', '=', row[0]), ('version_id', '=', self.id),
+                                              ('notification_type', '=', 'file_integrity_failure')])
+            if existing:
+                return
+            if not proof.company_id.sudo().gt_artwork_notify_on_integrity_failure:
+                return
+            manager = service._manager(proof)
+            if manager:
+                event = env['gt.artwork.event']._record_event(proof, 'file_integrity_failure',
+                    'Stored artwork validation failed. Category: checksum or file metadata mismatch. '
+                    'Protected operations remain blocked; investigate without replacing historical evidence.', version)
+                service._schedule(proof, 'file_integrity_failure', manager, version=version, event=event, activity=True)
             cr.commit()
 
     @api.constrains('previous_version_id', 'proof_id', 'version_number')

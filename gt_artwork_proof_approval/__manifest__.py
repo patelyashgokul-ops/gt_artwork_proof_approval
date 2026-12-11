@@ -1,6 +1,6 @@
 {
     'name': 'Artwork Proof Approval',
-    'version': '20.0.3.0.0',
+    'version': '20.0.4.0.0',
     'summary': 'Private artwork files, immutable submissions and version history',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
@@ -18,6 +18,8 @@
         'wizard/upload_views.xml', 'views/menus.xml',
         'views/review_views.xml', 'views/portal_templates.xml',
         'security/production_rules.xml', 'views/integration_views.xml',
+        'security/notification_rules.xml', 'data/notifications.xml',
+        'reports/artwork_reports.xml', 'views/notification_views.xml',
     ],
     'application': True,
     'installable': True,

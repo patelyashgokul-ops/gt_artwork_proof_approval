@@ -281,7 +281,10 @@ class ArtworkReview(models.Model):
                 super(ArtworkProof, proof).write(updated)
                 event = 'artwork_approved' if operation == 'approved' else 'changes_requested'
             super(ArtworkProof, proof).write({'last_customer_response_at': now})
-            audit = self.env['gt.artwork.event']._record_event(proof, event, 'Authenticated customer response recorded.',
+            explanation = (note if operation == 'changes_requested' else
+                f'Customer approval received from {actor.partner_id.name} at {now} UTC. Sales order: {proof.sale_order_id.name or "None"}. Production release still requires authorization.'
+                if operation == 'approved' else 'Authenticated customer comment recorded.')
+            audit = self.env['gt.artwork.event']._record_event(proof, event, explanation,
                 version, 'in_review', proof.state)
             if operation != 'general':
                 from .event import ArtworkEvent

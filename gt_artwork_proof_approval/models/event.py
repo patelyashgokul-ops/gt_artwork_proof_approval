@@ -66,6 +66,8 @@ class ArtworkEvent(models.Model):
         proof.check_access('read')
         if version and version.proof_id != proof:
             raise AccessError('Audit version does not belong to proof.')
+        if production and production.company_id != proof.company_id:
+            raise AccessError('Audit manufacturing order belongs to a different company.')
         # Private, server-only entry point. No context switch or public bypass flag.
         event = super(ArtworkEvent, self.with_context({}).sudo()).create({
             'proof_id': proof.id, 'version_id': version.id if version else False,

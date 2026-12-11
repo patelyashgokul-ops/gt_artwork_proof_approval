@@ -75,8 +75,10 @@ class ProductionReport(models.AbstractModel):
     @api.model
     def _get_report_values(self, docids, data=None):
         docs = authorized(self.env, 'production_release', docids)
+        jobs = {doc.id: self.env['mrp.production'].search([('company_id', '=', doc.company_id.id),
+                ('gt_artwork_binding_id.release_id', '=', doc.id)]) for doc in docs}
         return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
-                'generated_at': fields.Datetime.now(), 'report_kind': 'production_release'}
+                'generated_at': fields.Datetime.now(), 'report_kind': 'production_release', 'production_jobs': jobs}
 
 
 class HistoryReport(models.AbstractModel):

@@ -8,3 +8,4 @@ from . import test_production
 from . import test_production_concurrency
 from . import test_production_http
 from . import test_reverification
+from . import test_notifications

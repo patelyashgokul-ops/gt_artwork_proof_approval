@@ -71,6 +71,7 @@ class Release(models.Model):
     sale_order_line_id = fields.Many2one('sale.order.line', ondelete='restrict', check_company=True)
     approval_cycle = fields.Integer(required=True)
     released_by = fields.Many2one('res.users', required=True, ondelete='restrict')
+    releaser_name_snapshot = fields.Char()
     released_at = fields.Datetime(required=True)
     release_note = fields.Text(required=True)
     file_name_snapshot = fields.Char(required=True)
@@ -243,7 +244,8 @@ class ProofRelease(models.Model):
             values = dict(proof_id=self.id, version_id=version.id, approval_id=approval.id,
                 company_id=self.company_id.id, partner_id=self.partner_id.id, product_id=self.product_id.id,
                 sale_order_id=self.sale_order_id.id, sale_order_line_id=self.sale_order_line_id.id,
-                approval_cycle=self.approval_cycle, released_by=self.env.uid, released_at=fields.Datetime.now(), release_note=note,
+                approval_cycle=self.approval_cycle, released_by=self.env.uid, releaser_name_snapshot=self.env.user.name,
+                released_at=fields.Datetime.now(), release_note=note,
                 name=self.env['ir.sequence'].with_company(self.company_id).next_by_code('gt.artwork.release'),
                 sale_order_reference_snapshot=self.sale_order_id.name, approval_datetime_snapshot=approval.decision_datetime)
             for key in ('file_name', 'file_mimetype', 'file_size', 'file_checksum', 'proof_reference',

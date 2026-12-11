@@ -90,6 +90,8 @@
                 <p><span t-field="decision.decision_datetime"/></p><p t-out="decision.approval_statement_snapshot"/>
                 <p t-out="decision.file_name_snapshot"/><p class="text-break">SHA-256: <span t-out="decision.file_checksum_snapshot"/></p>
                 <p class="text-break" style="white-space: pre-wrap" t-out="decision.customer_note"/>
+                <a t-if="decision.decision == 'approved'" class="btn btn-outline-primary"
+                   t-att-href="'/my/artwork/%s/certificate/%s' % (proof.id, decision.id)">Download approval certificate</a>
             </article>
         </t>
     </template>
