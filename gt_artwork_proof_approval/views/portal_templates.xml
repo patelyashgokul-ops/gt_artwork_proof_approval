@@ -1,13 +1,12 @@
 <odoo>
-    <template id="portal_artwork_home" inherit_id="portal.portal_my_home">
-        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
-            <t t-call="portal.portal_docs_entry">
-                <t t-set="title">My Artwork Proofs</t><t t-set="url" t-value="'/my/artwork'"/>
-                <t t-set="text">Review submitted artwork and approval history</t>
-                <t t-set="placeholder_count" t-value="'artwork_count'"/>
-            </t>
-        </xpath>
-    </template>
+    <record id="portal_entry_artwork" model="portal.entry">
+        <field name="name">My Artwork Proofs</field>
+        <field name="url">/my/artwork</field>
+        <field name="description">Review submitted artwork and approval history</field>
+        <field name="placeholder_count">artwork_count</field>
+        <field name="category">client_category</field>
+        <field name="sequence" eval="55"/>
+    </record>
     <template id="portal_artwork_list" name="My Artwork Proofs">
         <t t-call="portal.portal_layout">
             <h2>My Artwork Proofs</h2>

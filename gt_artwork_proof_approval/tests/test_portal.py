@@ -42,6 +42,9 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
         self.assertNotIn(hidden.name, page.text)
         self.assertNotIn('PrivateOtherTitle', page.text)
         self.assertIn('My Artwork Proofs', self.url_open('/my').text)
+        counters = self.url_open('/my/counters', json={'jsonrpc': '2.0', 'method': 'call',
+            'params': {'counters': {'artwork_count': 'client_category'}}, 'id': 1})
+        self.assertEqual(counters.json()['result']['artwork_count'], 1)
         for filterby in ('all', 'in_review', 'changes_requested', 'approved', 'overdue', 'forged'):
             self.assertEqual(self.url_open('/my/artwork?filterby=' + filterby).status_code, 200)
         self.assertNotIn(hidden.name, self.url_open('/my/artwork?search=PrivateOtherTitle').text)
@@ -235,3 +238,16 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
         other, second = self.submitted()
         self.assertEqual(self.post(other, second, 'request-changes', comment_text='Correction required').status_code, 303)
         self.assertEqual(other.state, 'changes_requested')
+
+    def test_corrupted_approved_retrieval(self):
+        proof, version = self.submitted()
+        self.respond(proof, version)
+        self.cr.execute('UPDATE gt_artwork_version SET file_checksum=%s WHERE id=%s', ['0' * 64, version.id])
+        version.invalidate_recordset()
+        self.login_reviewer()
+        response = self.url_open(f'/my/artwork/{proof.id}/download/{version.id}')
+        self.assertEqual(response.status_code, 409)
+        self.assertNotEqual(response.content, self.files['pdf'])
+        self.login_reviewer(self.users['manager'])
+        generic = f'/web/content?model=gt.artwork.version&id={version.id}&field=file_data'
+        self.assertEqual(self.url_open(generic).status_code, 404)

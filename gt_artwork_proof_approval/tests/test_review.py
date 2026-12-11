@@ -40,6 +40,9 @@ class ReviewFixtures(ArtworkFixtures):
 @tagged('post_install', '-at_install')
 class TestArtworkReview(ReviewFixtures, TransactionCase):
     def test_p2_t04_explicit_reviewer(self):
+        exact = self.as_role('gt.artwork.proof').create({'partner_id': self.users['portal'].partner_id.id,
+            'artwork_title': 'Exact customer contact defaults only'})
+        self.assertEqual(exact.reviewer_partner_ids, self.users['portal'].partner_id)
         proof, version = self.submitted()
         proof.write({'reviewer_partner_ids': [(4, self.sibling.partner_id.id)]})
         record = self.env['gt.artwork.proof'].with_user(self.sibling)._portal_proof(proof.id)
@@ -76,10 +79,13 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
                 record.unlink()
             with self.assertRaises(AccessError):
                 record.copy()
+        self.respond(proof, version)
+        with self.assertRaises(UserError):
+            self.respond(proof, version, 'general', text='Closed review comment')
 
     def test_p2_t22_invitation(self):
         proof, version = self.submitted()
-        mails = proof.invitation_mail_ids.sudo()
+        mails = proof.sudo().invitation_mail_ids
         self.assertEqual(len(mails), 1)
         self.assertEqual(mails.state, 'outgoing')
         self.assertIn('Queued', proof.invitation_status)
@@ -98,15 +104,15 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
 
     def test_p2_t24_duplicate_invitation(self):
         proof, version = self.submitted()
-        mail_ids = proof.invitation_mail_ids.ids
+        mail_ids = proof.sudo().invitation_mail_ids.ids
         proof.action_resend_invitation()
         proof.action_resend_invitation()
-        self.assertEqual(proof.invitation_mail_ids.ids, mail_ids)
+        self.assertEqual(proof.sudo().invitation_mail_ids.ids, mail_ids)
         from ..models.artwork import ArtworkProof
         from datetime import timedelta
         super(ArtworkProof, proof).write({'last_invitation_at': fields.Datetime.now() - timedelta(minutes=6)})
         proof.action_resend_invitation()
-        self.assertEqual(len(proof.invitation_mail_ids), 2)
+        self.assertEqual(len(proof.sudo().invitation_mail_ids), 2)
         self.assertEqual(len(proof.event_ids.filtered(lambda e: e.event_type == 'invitation_resent')), 1)
 
     def test_p2_t25_changes_requested(self):
@@ -202,6 +208,14 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
             with self.assertRaises(ValidationError):
                 self.respond(proof, version)
         self.assertIn('file_integrity_failure', log.output[0])
+        from odoo import api, SUPERUSER_ID
+        with self.env.registry.cursor() as cr:
+            independently = api.Environment(cr, SUPERUSER_ID, {})
+            mail = independently['mail.mail'].search([
+                ('subject', '=', 'Artwork integrity failure'),
+                ('body_html', 'ilike', f'Artwork proof #{proof.id}, version #{version.id}:')])
+            self.assertEqual(len(mail), 1, 'Integrity alert must survive the rejected business transaction')
+            self.assertEqual(mail.state, 'outgoing')
         self.assertEqual(proof.state, 'in_review')
         self.assertFalse(proof.approval_ids)
 
@@ -248,7 +262,7 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
                 record.copy()
 
     def test_p2_t43_fabrication(self):
-        for role in ('manager', 'designer', 'user', 'portal', 'production', 'outsider'):
+        for role in ('manager', 'designer', 'user', 'portal', 'public', 'production', 'outsider'):
             with self.assertRaises(AccessError):
                 self.as_role('gt.artwork.approval', role).create({'decision': 'approved'})
 

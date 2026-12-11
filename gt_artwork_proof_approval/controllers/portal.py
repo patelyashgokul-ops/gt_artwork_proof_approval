@@ -10,15 +10,14 @@ from ..models.review import STATEMENT
 
 
 class ArtworkPortal(CustomerPortal):
-    def _prepare_home_portal_values(self, counters):
-        values = super()._prepare_home_portal_values(counters)
-        if 'artwork_count' in counters:
+    def _prepare_portal_counter_values(self, counter):
+        if counter == 'artwork_count':
             try:
                 model = request.env['gt.artwork.proof']
-                values['artwork_count'] = model.sudo().search_count(model._review_domain())
+                return model._name, model._review_domain(), 'sudo'
             except AccessError:
-                values['artwork_count'] = 0
-        return values
+                return False, False, False
+        return super()._prepare_portal_counter_values(counter)
 
     def _proof(self, proof_id):
         try:

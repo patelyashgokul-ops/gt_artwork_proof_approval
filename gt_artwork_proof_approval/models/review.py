@@ -124,18 +124,34 @@ class ArtworkReview(models.Model):
 
     @api.model
     def _portal_proof(self, proof_id, lock=False):
-        domain = self._review_domain()
-        # ORM search applies the complete authorization predicate before returning
-        # an exact record. No unscoped browse/sudo read is used for URL identities.
-        proof = self.sudo().search(domain + [('id', '=', int(proof_id))], limit=1)
-        if not proof:
+        self._review_domain()  # Validate the authenticated account before lookup.
+        partner = self.env.user.partner_id
+        self.env.flush_all()
+
+        def authorized():
+            # Authorize using metadata only, before elevating the exact proof.
+            # No ORM permission is granted to portal users and no unauthorized
+            # proof/title/file value is read into a portal-facing recordset.
+            self.env.cr.execute('''
+                SELECT p.id FROM gt_artwork_proof p
+                JOIN gt_artwork_reviewer_rel r ON r.proof_id = p.id
+                JOIN res_partner customer ON customer.id = p.partner_id
+                WHERE p.id = %s AND p.active AND p.submitted_once AND p.approval_cycle > 0
+                  AND r.partner_id = %s AND customer.commercial_partner_id = %s
+                  AND p.company_id = ANY(%s) AND (p.company_id = %s OR %s = 0)
+            ''', [int(proof_id), partner.id, partner.commercial_partner_id.id,
+                  self.env.user.company_ids.ids, partner.company_id.id or 0, partner.company_id.id or 0])
+            return bool(self.env.cr.fetchone())
+
+        if not authorized():
             raise AccessError('Artwork is unavailable.')
+        proof = self.sudo().browse(int(proof_id))
         proof = proof.with_context(allowed_company_ids=[proof.company_id.id])
         if lock:
             proof._lock()
             # Recheck after the shared proof lock. REPEATABLE READ collisions
             # propagate to Odoo's transaction retry; no stale success is returned.
-            if not self.sudo().search_count(domain + [('id', '=', proof.id)]):
+            if not authorized():
                 raise AccessError('Artwork is unavailable.')
         return proof
 
