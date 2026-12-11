@@ -416,3 +416,29 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
                          'Selected company boundary')
         with self.assertRaises(AccessError):
             self.as_role('gt.artwork.configuration.wizard', 'user').default_get(['max_file_mb'])
+
+    def test_deleting_revision_restores_existing_internal_review(self):
+        proof = self.proof()
+        submitted = self.upload(proof)
+        proof.action_submit()
+        identity = (submitted.submitted_by, submitted.submitted_at, submitted.file_checksum)
+        revision = self.upload(proof, revision_notes='Unsubmitted revision for deletion')
+        self.assertEqual(proof.state, 'draft')
+        revision.unlink()
+        self.assertEqual(proof.state, 'in_review')
+        self.assertEqual(proof.current_version_id, submitted)
+        self.assertTrue(submitted.is_current)
+        self.assertTrue(submitted.is_locked)
+        self.assertEqual(submitted.state, 'submitted')
+        self.assertEqual((submitted.submitted_by, submitted.submitted_at, submitted.file_checksum), identity)
+        self.assertEqual(proof.version_count, 1)
+        self.assertEqual(proof.version_counter, 2)
+        self.assertEqual(len(proof.event_ids.filtered(lambda e: e.event_type == 'version_submitted')), 1)
+        deletion = proof.event_ids[0]
+        self.assertIn('V002 explicitly deleted', deletion.description)
+        self.assertEqual((deletion.previous_state, deletion.new_state), ('draft', 'in_review'))
+        with self.assertRaises(UserError):
+            proof.action_submit()
+        next_revision = self.upload(proof, revision_notes='Actual next revision')
+        self.assertEqual(next_revision.name, 'V003')
+        self.assertEqual(next_revision.previous_version_id, submitted)

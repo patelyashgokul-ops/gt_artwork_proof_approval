@@ -138,6 +138,8 @@ class ArtworkVersion(models.Model):
                 version.check_access('unlink')
                 if version.state != 'draft' or proof.state != 'draft' or proof.current_version_id != version:
                     raise UserError('Only an unused current draft may be deleted.')
+                version_name = version.name
+                previous_state = proof.state
                 # Audit records survive deletion with version identity in their description.
                 events = self.env['gt.artwork.event'].sudo().search([('version_id', '=', version.id)])
                 from .event import ArtworkEvent
@@ -147,8 +149,13 @@ class ArtworkVersion(models.Model):
                 self.flush_model(['is_current'])
                 super(ArtworkVersion, version).unlink()
                 super(ArtworkProof, proof.sudo()).write({'current_version_id': previous.id})
+                if previous.state == 'submitted':
+                    # Removing an unsubmitted revision restores the existing
+                    # internal review, without recording another submission.
+                    proof.sudo()._transition('in_review')
                 self.env['gt.artwork.event']._record_event(proof, 'draft_updated',
-                    f'{version.name if version.exists() else "Current draft"} explicitly deleted; allocated numbers are not reused.')
+                    f'{version_name} explicitly deleted; allocated numbers are not reused.',
+                    previous=previous_state, new=proof.state)
         return True
 
     def copy(self, default=None):
