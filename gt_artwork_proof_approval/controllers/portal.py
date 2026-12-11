@@ -66,7 +66,7 @@ class ArtworkPortal(CustomerPortal):
     @http.route('/my/artwork/<int:proof_id>', type='http', auth='user', methods=['GET'])
     def artwork_detail(self, proof_id, **kw):
         proof = self._proof(proof_id)
-        versions = proof.version_ids.filtered(lambda v: v.submitted_at and v.state in (
+        versions = proof.version_ids.filtered(lambda v: v.approval_cycle > 0 and v.submitted_at and v.state in (
             'submitted', 'changes_requested', 'approved', 'superseded'))
         current = proof.current_version_id if proof.current_version_id in versions else versions[:1]
         return self._render('portal_artwork_detail', dict(proof=proof, versions=versions, version=current,

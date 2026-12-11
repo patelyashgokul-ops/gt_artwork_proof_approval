@@ -290,6 +290,8 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
         self.respond(proof, version)
         self.reopen(proof)
         self.assertFalse(proof.approved_version_id)
+        with self.assertRaises(UserError):
+            self.respond(proof, version, cycle=1)
         with self.assertRaises(AccessError):
             proof.write({'approved_version_id': version.id})
 

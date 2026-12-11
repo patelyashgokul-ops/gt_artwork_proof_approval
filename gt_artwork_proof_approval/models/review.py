@@ -13,7 +13,7 @@ STATEMENT = ('I confirm that I have reviewed this artwork version and approve th
              'file for the agreed printing or packaging requirements.')
 PROTECTED.update({'review_requested_at', 'review_requested_by', 'last_customer_response_at',
                   'approval_cycle', 'approval_ids', 'comment_ids', 'approval_count', 'comment_count',
-                  'last_approved_version_id', 'invitation_mail_ids', 'last_invitation_at'})
+                  'last_approved_version_id', 'invitation_mail_ids', 'last_invitation_at', 'customer_organization_id'})
 
 
 def text_value(value, required=True):
@@ -107,7 +107,7 @@ class ArtworkReview(models.Model):
         partner = user.partner_id
         domain = [('active', '=', True), ('reviewer_partner_ids', 'in', partner.id),
                 ('partner_id.commercial_partner_id', '=', partner.commercial_partner_id.id),
-                ('company_id', 'in', user.company_ids.ids), ('submitted_once', '=', True)]
+                ('company_id', 'in', user.company_ids.ids), ('submitted_once', '=', True), ('approval_cycle', '>', 0)]
         if partner.company_id:
             domain.append(('company_id', '=', partner.company_id.id))
         return domain
@@ -134,6 +134,7 @@ class ArtworkReview(models.Model):
         version = self.env['gt.artwork.version'].sudo().search([
             ('id', '=', int(version_id)), ('proof_id', '=', self.id),
             ('company_id', '=', self.company_id.id), ('submitted_at', '!=', False),
+            ('approval_cycle', '>', 0),
             ('state', 'in', ['submitted', 'changes_requested', 'approved', 'superseded'])], limit=1)
         if not version:
             raise AccessError('Artwork is unavailable.')
@@ -150,6 +151,8 @@ class ArtworkReview(models.Model):
                 raise UserError('A current draft version is required.')
             if not self.reviewer_partner_ids:
                 raise ValidationError('At least one authorized reviewer is required.')
+            if not self.partner_id.active:
+                raise ValidationError('An active customer is required.')
             self._check_reviewers()
             if not self.review_deadline or self.review_deadline < fields.Date.context_today(self):
                 raise ValidationError('A review deadline today or later is required.')
@@ -200,8 +203,8 @@ class ArtworkReview(models.Model):
         with self.env.cr.savepoint():
             self._lock()
             self.check_access('write')
-            if self.state != 'in_review':
-                raise UserError('Only active reviews have invitations.')
+            if self.state != 'in_review' or not self.approval_cycle or not self.current_version_id.approval_cycle:
+                raise UserError('Submit a customer review version before sending invitations.')
             self._queue_invitations(resend=True)
         return True
 
@@ -217,7 +220,8 @@ class ArtworkReview(models.Model):
             note = text_value(text, required=operation != 'approved')
             existing = proof.approval_ids.filtered(lambda a: a.approval_cycle == int(cycle))
             if existing:
-                if (operation == existing.decision and existing.version_id == version
+                if (proof.approval_cycle == int(cycle) and proof.current_version_id == version
+                        and proof.state == operation and operation == existing.decision and existing.version_id == version
                         and existing.approver_user_id.id == self.env.uid
                         and (existing.customer_note or '') == note):
                     return existing  # exact retry: no duplicate side effects
