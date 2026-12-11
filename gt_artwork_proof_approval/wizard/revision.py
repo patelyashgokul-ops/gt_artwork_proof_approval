@@ -19,6 +19,8 @@ class RevisionWizard(models.TransientModel):
     def _compute_impact(self):
         for wizard in self:
             jobs = self.env['mrp.production'].sudo().search([('gt_artwork_proof_id', '=', wizard.proof_id.id)])
+            if jobs:
+                jobs.with_user(self.env.user).check_access('read')
             wizard.impact_summary = '\n'.join(f'{p.name}: {p.state}; produced {p.qty_produced}; started {bool(p._artwork_started())}' for p in jobs) or 'No associated manufacturing orders.'
 
     def action_reopen(self):

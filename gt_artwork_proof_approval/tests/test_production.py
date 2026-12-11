@@ -426,6 +426,10 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
     def test_p3_t52_partial_revision_conflict(self):
         job, proof, version = self.bound(qty=2)
         job.write({'qty_producing': 1})
+        job.set_qty_producing()
+        job.move_finished_ids.picked = True
+        job.move_finished_ids._action_done(cancel_backorder=True)
+        self.assertEqual(job.qty_produced, 1)
         with self.assertRaises(UserError):
             self.revision(proof)
 

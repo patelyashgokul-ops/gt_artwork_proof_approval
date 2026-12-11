@@ -261,6 +261,8 @@ class ProofRelease(models.Model):
             jobs = self.env['mrp.production'].sudo().search([('company_id', '=', self.company_id.id)], order='id').filtered(
                 lambda p: p.gt_artwork_proof_id == self or (
                     self.sale_order_line_id and self.sale_order_line_id in p._artwork_sources()))
+            if jobs:
+                jobs.with_user(self.env.user).check_access('write')
             jobs._artwork_lock_rows()
             conflicts = jobs.filtered(lambda p: p.state not in ('done', 'cancel') and p._artwork_started())
             if conflicts:

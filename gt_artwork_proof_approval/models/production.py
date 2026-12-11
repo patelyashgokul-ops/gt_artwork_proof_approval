@@ -300,6 +300,7 @@ class Production(models.Model):
     def _artwork_associate(self, proof, partner, reason):
         self.ensure_one()
         manager(self)
+        self.check_access('write')
         proof.check_access('read')
         text_value(reason)
         with self.env.cr.savepoint():
