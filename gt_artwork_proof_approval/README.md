@@ -212,3 +212,9 @@ field metadata, role/company access and actual HTTP endpoints. Visual CSS,
 responsive layout and browser rendering are not verified in this phase. No
 Computer Use is used. Reminder automation, PDF certificates/release reports,
 dashboards, external printing control and publication packaging remain excluded.
+
+For Phase 3 reproduction, run `.test/run_phase3.py` using the project virtualenv
+Python for an isolated fresh database, or `.test/upgrade_phase3.py` for a retained
+Phase 2 clone. `.test/recheck_phase3.py fresh|upgrade` reruns the discovered suite
+on those synthetic databases. Prior Phase 1/2 scripts and reports remain historical
+evidence. Session-directory permissions must allow the real HTTP tests to write.
