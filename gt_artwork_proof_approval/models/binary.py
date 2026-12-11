@@ -11,6 +11,8 @@ class IrBinary(models.AbstractModel):
         if res_model in ('gt.artwork.version', 'gt.artwork.upload.wizard') or (
             target and target._name in ('gt.artwork.version', 'gt.artwork.upload.wizard')
         ):
+            if access_token:
+                raise AccessError('Artwork files require an authenticated authorized user, not a token.')
             record = target or self.env[res_model].browse(res_id).exists()
             if not record:
                 raise AccessError('Artwork file is unavailable.')
