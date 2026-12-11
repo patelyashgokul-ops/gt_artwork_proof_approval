@@ -109,6 +109,7 @@ class Notification(models.Model):
         self.ensure_one()
         if self.state not in ('pending', 'failed', 'skipped'):
             return
+        self._lock_recipients()
         if not self._relevant():
             self._update({'state': 'cancelled', 'failure_reason': 'Recipient authorization or workflow is obsolete.'})
             return
@@ -143,6 +144,16 @@ class Notification(models.Model):
             self.env['gt.artwork.event']._record_event(self.proof_id, 'notification_failed',
                 f'Notification #{self.id}: queue configuration or rendering failure.', self.version_id)
         self._record_attempt()
+
+    def _lock_recipients(self):
+        # Proof locks precede recipient metadata locks. FOR SHARE also rejects
+        # stale account/email snapshots at PostgreSQL REPEATABLE READ.
+        users = self.sudo().recipient_user_id.sorted('id')
+        partners = users.partner_id.sorted('id')
+        for table, records in [('res_users', users), ('res_partner', partners)]:
+            if records:
+                self.env.cr.execute(f'SELECT id FROM {table} WHERE id = ANY(%s) ORDER BY id FOR SHARE', [records.ids])
+                records.invalidate_recordset()
 
     def _record_attempt(self):
         self.ensure_one()
@@ -359,7 +370,7 @@ class Notification(models.Model):
 
     def _review_url(self):
         self.ensure_one()
-        base = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
+        base = self.env['ir.config_parameter'].sudo().get_str('web.base.url', '').rstrip('/')
         return base + (f'/my/artwork/{self.proof_id.id}' if self.notification_type in CUSTOMER
                        else f'/odoo/gt.artwork.proof/{self.proof_id.id}')
 
@@ -391,6 +402,7 @@ class Mail(models.Model):
         for proof in records.proof_id.sorted('id'):
             proof.with_context(allowed_company_ids=[proof.company_id.id])._lock()
             self.env['gt.artwork.notification']._cancel_obsolete(proof)
+        records._lock_recipients()
         eligible = self.filtered(lambda mail: mail.state == 'outgoing')
         # Odoo temporarily marks in-flight messages as exception. Synchronize at
         # the postprocessing boundary, before its optional per-message commit.

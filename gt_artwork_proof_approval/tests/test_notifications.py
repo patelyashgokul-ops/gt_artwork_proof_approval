@@ -10,15 +10,16 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
+from odoo.addons.mail.tests.common import MockEmail
 
 from .test_review import ReviewFixtures
 from .common import MODULE
 
 
 @tagged('post_install', '-at_install')
-class TestNotifications(ReviewFixtures, TransactionCase):
+class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
     def policy(self, **vals):
-        self.company_a.with_context(allowed_company_ids=self.company_a.ids).sudo().write(
+        self.company_a.with_user(self.users['manager']).with_context(allowed_company_ids=self.company_a.ids).sudo().write(
             {'gt_artwork_' + k: v for k, v in vals.items()})
 
     def records(self, proof, kind=None):
@@ -60,6 +61,34 @@ class TestNotifications(ReviewFixtures, TransactionCase):
         self.cron('2027-01-25')
         self.assertFalse(self.records(proof, 'review_reminder'))
         self.assertFalse(self.records(proof, 'overdue_reminder'))
+
+    def test_t03_actual_company_specific_scheduler(self):
+        self.company_b.with_user(self.users['manager_b']).with_context(allowed_company_ids=self.company_b.ids).sudo().write({
+            'gt_artwork_reminder_enabled': False, 'gt_artwork_timezone': 'America/Los_Angeles'})
+        a, _ = self.clock_proof()
+        b = self.as_role('gt.artwork.proof', 'manager_b').create({
+            'partner_id': self.customer_b.id, 'artwork_title': 'Company B reminder policy',
+            'review_deadline': '2027-01-20', 'reviewer_partner_ids': [(6, 0, self.other_portal.partner_id.ids)]})
+        self.as_role('gt.artwork.version', 'manager_b').create({
+            'proof_id': b.id, 'file_name': 'company-b.pdf',
+            'file_data': __import__('odoo').tools.BinaryBytes(self.files['pdf'])})
+        with freeze_time('2027-01-15'):
+            b.action_submit()
+        self.cron('2027-01-18 12:00:00')
+        self.assertEqual(len(self.records(a, 'review_reminder')), 1)
+        self.assertFalse(self.records(b, 'review_reminder'))
+        invitation = self.records(b, 'review_invitation')
+        self.assertEqual(invitation.company_id, self.company_b)
+        self.assertEqual(invitation.recipient_user_id, self.other_portal)
+
+    def test_configuration_wizard_and_settings_metadata(self):
+        policy = self.as_role('gt.artwork.notification.policy').create({
+            'company_id': self.company_a.id, 'gt_artwork_reminder_before_days': 4})
+        policy.action_save()
+        self.assertEqual(self.company_a.sudo().gt_artwork_reminder_before_days, 4)
+        self.assertEqual(self.company_b.sudo().gt_artwork_reminder_before_days, 2)
+        self.assertEqual(self.env['res.config.settings']._fields['gt_artwork_reminder_before_days'].related,
+                         ('company_id', 'gt_artwork_reminder_before_days'))
 
     def test_t05_company_local_dates(self):
         self.policy(timezone='Asia/Kolkata')
@@ -210,6 +239,25 @@ class TestNotifications(ReviewFixtures, TransactionCase):
         self.assertFalse(n.mail_id)
         self.assertTrue(n.recipient_email_snapshot)
 
+    def test_real_mail_processing_with_mock_transport(self):
+        proof, _ = self.clock_proof()
+        n = self.records(proof, 'review_invitation')
+        with self.mock_mail_gateway():
+            n.mail_id.send()
+        self.assertEqual(n.mail_id.state, 'sent')
+        self.assertEqual(n.state, 'sent')
+        self.assertEqual(n.attempt_ids.state, 'sent')
+        self.assertEqual(len(self._mails), 1)
+
+    def test_real_transport_failure_then_retry(self):
+        proof, _ = self.clock_proof()
+        n = self.records(proof, 'review_invitation')
+        with self.mock_mail_gateway(), self.mock_send_email_delivery_exception([n.recipient_email_snapshot]):
+            n.mail_id.send()
+        self.assertEqual(n.state, 'failed')
+        self.assertEqual(n.mail_id.state, 'exception')
+        self.assertEqual(n.attempt_ids.state, 'failed')
+
     def test_t35_t36_t39_failure_retry(self):
         proof, _ = self.clock_proof()
         n = self.records(proof, 'review_invitation')
@@ -253,8 +301,11 @@ class TestNotifications(ReviewFixtures, TransactionCase):
 
     def test_t61_company_notification_isolation(self):
         proof, _ = self.clock_proof()
-        for role in ('manager_b', 'portal', 'outsider', 'production'):
+        for role in ('manager_b', 'production'):
             self.assertFalse(self.as_role('gt.artwork.notification', role).search([('proof_id', '=', proof.id)]))
+        for role in ('portal', 'outsider'):
+            with self.assertRaises(AccessError):
+                self.as_role('gt.artwork.notification', role).search([('proof_id', '=', proof.id)])
         self.assertTrue(self.as_role('gt.artwork.notification').search([('proof_id', '=', proof.id)]))
 
     def test_t63_t64_immutable_evidence(self):

@@ -1,6 +1,9 @@
 """Authorization is enforced at renderer entry and again in QWeb value providers."""
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from .artwork import PROTECTED
+
+PROTECTED.update({'notification_ids', 'notification_count'})
 
 PREFIX = 'gt_artwork_proof_approval.'
 REPORTS = {'approval_certificate': 'gt.artwork.approval',
