@@ -288,6 +288,16 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         self.assertFalse(proof.current_version_id)
         self.assertEqual(proof.version_counter, 0)
         self.assertEqual(len(proof.event_ids), before)
+        other = self.proof()
+        with self.assertRaises(ValidationError):
+            self.as_role('gt.artwork.version', 'designer').create([
+                {'proof_id': proof.id, 'file_name': 'valid.pdf', 'file_data': BinaryBytes(self.files['pdf'])},
+                {'proof_id': other.id, 'file_name': 'spoof.png', 'file_data': BinaryBytes(self.files['pdf'])},
+            ])
+        self.assertEqual(proof.version_count, 0)
+        self.assertEqual(other.version_count, 0)
+        self.assertEqual(proof.version_counter, 0)
+        self.assertEqual(len(proof.event_ids), before)
         wizard = self.as_role('gt.artwork.upload.wizard', 'designer').create({
             'proof_id': proof.id, 'file_name': 'synthetic.pdf', 'file_data': BinaryBytes(self.files['pdf'])})
         wizard.action_upload()
