@@ -36,10 +36,10 @@
     </template>
     <template id="portal_artwork_preview_panel">
         <p><strong t-out="version.name"/> — <span t-out="version.file_name"/></p>
-        <p><span t-out="version.file_size"/> bytes — <span t-out="version.state"/></p>
-        <p><span t-field="version.submitted_at"/></p><p class="text-break" style="white-space: pre-wrap" t-out="version.revision_notes"/>
-        <img t-if="version.file_mimetype in ('image/png', 'image/jpeg')" class="img-fluid border" alt="Submitted artwork preview"
-             t-att-src="'/my/artwork/%s/version/%s' % (proof.id, version.id)"/>
+        <p><span t-out="version.file_size"/> bytes — <span t-out="dict(version._fields['state'].selection).get(version.state)"/></p>
+        <p>Submitted: <span t-field="version.submitted_at"/></p><p class="text-break" style="white-space: pre-wrap" t-out="version.revision_notes"/>
+        <div t-if="version.file_mimetype in ('image/png', 'image/jpeg')" class="my-2"><img class="img-fluid border" alt="Submitted artwork preview"
+             t-att-src="'/my/artwork/%s/version/%s' % (proof.id, version.id)"/></div>
         <t t-if="version.file_mimetype == 'application/pdf'">
             <iframe sandbox="" class="w-100 border" style="height: 65vh" title="PDF artwork preview"
                     t-att-src="'/my/artwork/%s/version/%s' % (proof.id, version.id)"/>
@@ -51,7 +51,7 @@
         <t t-call="portal.portal_layout">
             <a href="/my/artwork">My Artwork Proofs</a><h2><span t-out="proof.name"/> — <span t-out="proof.artwork_title"/></h2>
             <p class="text-break" style="white-space: pre-wrap" t-out="proof.artwork_description"/>
-            <p>Product: <span t-out="proof.product_id.name"/> | Review deadline: <span t-field="proof.review_deadline"/></p>
+            <p><t t-if="proof.product_id">Product: <span t-out="proof.product_id.name"/> | </t>Review deadline: <span t-field="proof.review_deadline"/></p>
             <p>Status: <strong t-out="dict(proof._fields['state'].selection).get(proof.state)"/></p>
             <div class="alert alert-success" t-if="proof.state == 'approved'">Artwork approved. Your decision and exact file checksum are recorded below.</div>
             <t t-if="version" t-call="gt_artwork_proof_approval.portal_artwork_preview_panel"/>
@@ -60,10 +60,10 @@
                 <div class="col-12 col-md-5"><label for="compare_left">First version</label><select id="compare_left" name="left" class="form-select">
                     <option t-foreach="versions" t-as="v" t-att-value="v.id" t-out="v.name"/></select></div>
                 <div class="col-12 col-md-5"><label for="compare_right">Second version</label><select id="compare_right" name="right" class="form-select">
-                    <option t-foreach="versions" t-as="v" t-att-value="v.id" t-out="v.name"/></select></div>
+                    <option t-foreach="versions" t-as="v" t-att-value="v.id" t-att-selected="v == versions[1:2]" t-out="v.name"/></select></div>
                 <div class="col-12 col-md-2 align-self-end"><button class="btn btn-outline-primary">Compare</button></div>
             </form>
-            <ul><li t-foreach="versions" t-as="v"><a t-att-href="'/my/artwork/%s/download/%s' % (proof.id, v.id)" t-out="v.name"/> — <span t-out="v.revision_notes"/> — <span t-field="v.submitted_at"/> — <span t-out="v.state"/></li></ul>
+            <ul><li t-foreach="versions" t-as="v"><a t-att-href="'/my/artwork/%s/download/%s' % (proof.id, v.id)" t-out="v.name"/> — <span t-out="v.revision_notes"/> — <span t-field="v.submitted_at"/> — <span t-out="dict(v._fields['state'].selection).get(v.state)"/></li></ul>
             <h3>Customer comments</h3>
             <article class="border rounded p-3 my-2" t-foreach="comments" t-as="comment">
                 <strong t-out="comment.version_id.name"/> — <span t-out="comment.author_partner_id.name"/> — <span t-field="comment.comment_datetime"/>
@@ -86,7 +86,7 @@
             </t>
             <h3>Approval and correction history</h3>
             <article t-foreach="decisions" t-as="decision" class="border rounded p-3 my-2">
-                <strong t-out="decision.artwork_version_snapshot"/> — <span t-out="decision.decision"/> — <span t-out="decision.approver_name_snapshot"/>
+                <strong t-out="decision.artwork_version_snapshot"/> — <span t-out="dict(decision._fields['decision'].selection).get(decision.decision)"/> — <span t-out="decision.approver_name_snapshot"/>
                 <p><span t-field="decision.decision_datetime"/></p><p t-out="decision.approval_statement_snapshot"/>
                 <p t-out="decision.file_name_snapshot"/><p class="text-break">SHA-256: <span t-out="decision.file_checksum_snapshot"/></p>
                 <p class="text-break" style="white-space: pre-wrap" t-out="decision.customer_note"/>
