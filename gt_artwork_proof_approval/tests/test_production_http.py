@@ -33,3 +33,18 @@ class TestProductionHttp(ProductionFixtures, HttpCase):
         self.authenticate(self.users['production'].login, self.users['production'].login)
         result = self.url_open(f'/web/content/gt.artwork.version/{version.id}/file_data?download=1')
         self.assertIn(result.status_code, (403, 404))
+
+    def test_rpc_execution_and_field_forgery(self):
+        order = self.sales()
+        job = self.mo(order)
+        self.authenticate(self.users['production'].login, self.users['production'].login)
+        for method, args in (
+            ('action_start', [job.ids]),
+            ('write', [job.ids, {'gt_artwork_required': False}]),
+            ('write', [job.ids, {'state': 'done'}]),
+        ):
+            result = self.url_open('/web/dataset/call_kw', json={'jsonrpc': '2.0', 'id': 1, 'method': 'call',
+                'params': {'model': 'mrp.production', 'method': method, 'args': args,
+                    'kwargs': {'context': {'allowed_company_ids': self.company_a.ids, 'skip_artwork': True}}}})
+            self.assertIn('error', result.json())
+        self.assertEqual(job.state, 'confirmed')
