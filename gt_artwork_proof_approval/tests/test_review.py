@@ -164,7 +164,7 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
         self.assertEqual(proof.last_approved_version_id, version)
         self.assertEqual(decision.decision, 'approved')
         self.assertEqual(proof.activity_ids.summary, 'Artwork approved')
-        self.assertFalse(self.env['ir.model'].search([('model', '=', 'gt.artwork.release')]))
+        self.assertFalse(proof.release_id, 'Customer approval must not automatically authorize production')
 
     def test_p2_t31_confirmation(self):
         proof, version = self.submitted()
