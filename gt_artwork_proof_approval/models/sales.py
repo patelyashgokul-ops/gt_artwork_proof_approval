@@ -76,6 +76,9 @@ class SaleLine(models.Model):
             values = dict(original)
             if values.get('gt_artwork_proof_id') or values.get('gt_artwork_requirement_locked'):
                 raise AccessError('Artwork relationships and locks require controlled actions.')
+            defaults = self.default_get(['product_id', 'order_id'])
+            values.setdefault('product_id', defaults.get('product_id'))
+            values.setdefault('order_id', defaults.get('order_id'))
             product = self.env['product.product'].browse(values.get('product_id'))
             required = bool(product.gt_artwork_required) if product else False
             if required and values.get('gt_artwork_required') is False:
@@ -84,7 +87,8 @@ class SaleLine(models.Model):
             order = self.env['sale.order'].browse(values.get('order_id'))
             values['gt_artwork_requirement_locked'] = order.state in ('sale', 'cancel')
             prepared.append(values)
-        return super().create(prepared)
+        clean = self.with_context({k: v for k, v in self.env.context.items() if not k.startswith('default_gt_artwork_')})
+        return super(SaleLine, clean).create(prepared)
 
     def write(self, values):
         if {'gt_artwork_proof_id', 'gt_artwork_requirement_locked'} & values.keys():

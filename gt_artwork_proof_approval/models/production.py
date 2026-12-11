@@ -204,6 +204,9 @@ class Production(models.Model):
                 raise AccessError('Manufacturing artwork identity requires controlled association.')
             if values.get('state') in ('progress', 'to_close', 'done') or values.get('qty_producing'):
                 raise UserError('Create a planned manufacturing order before recording production.')
+            defaults = self.default_get(['product_id', 'sale_line_id'])
+            values.setdefault('product_id', defaults.get('product_id'))
+            values.setdefault('sale_line_id', defaults.get('sale_line_id', False))
             product = self.env['product.product'].browse(values.get('product_id'))
             line = self.env['sale.order.line'].sudo().browse(values.get('sale_line_id'))
             values['gt_artwork_required'] = bool(product.gt_artwork_required or line.gt_artwork_required)
