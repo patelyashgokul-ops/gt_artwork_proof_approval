@@ -115,7 +115,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
                                ('bad.pdf', b'%PDF-1.7\nmalformed\n%%EOF')]:
             with self.assertRaises(ValidationError):
                 self.upload(self.proof(), file_name=filename, file_data=BinaryBytes(data))
-        for filename in ('../bad.pdf', 'C:\\bad.pdf', 'bad\n.pdf'):
+        for filename in ('../bad.pdf', 'C:\\bad.pdf', 'bad\n.pdf', 'bad.pdf\n', '\tbad.pdf'):
             with self.assertRaises(ValidationError):
                 self.upload(self.proof(), file_name=filename)
         import io

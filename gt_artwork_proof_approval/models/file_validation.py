@@ -17,6 +17,8 @@ from odoo.tools import BinaryBytes, BinaryValue
 def validate_file(value, filename, limit):
     if not isinstance(filename, str) or not filename or len(filename) > 200:
         raise ValidationError('A filename of at most 200 characters is required.')
+    if any(unicodedata.category(c).startswith('C') for c in filename):
+        raise ValidationError('Artwork filenames cannot contain control characters.')
     filename = unicodedata.normalize('NFC', filename).strip()
     if (not filename or '/' in filename or '\\' in filename or ':' in filename
             or filename in ('.', '..') or filename.startswith('.') or filename.endswith(('.', ' '))
