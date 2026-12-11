@@ -1,5 +1,6 @@
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
+from ..models.file_validation import validate_file
 
 
 class UploadWizard(models.TransientModel):
@@ -15,16 +16,30 @@ class UploadWizard(models.TransientModel):
 
     @api.model_create_multi
     def create(self, vals_list):
-        for vals in vals_list:
-            self.env['gt.artwork.proof'].browse(vals.get('proof_id'))._check_upload_authority()
-        return super().create(vals_list)
+        prepared = []
+        for values in vals_list:
+            vals = dict(values)
+            proof = self.env['gt.artwork.proof'].browse(vals.get('proof_id'))
+            proof._check_upload_authority()
+            metadata = validate_file(vals.get('file_data'), vals.get('file_name'),
+                                     proof.company_id.sudo().artwork_max_file_mb * 1024 * 1024)
+            vals.update({key: metadata[key] for key in ('file_data', 'file_name')})
+            prepared.append(vals)
+        return super().create(prepared)
 
     def write(self, vals):
         for wizard in self:
             wizard.proof_id._check_upload_authority()
-            if vals.get('proof_id'):
-                self.env['gt.artwork.proof'].browse(vals['proof_id'])._check_upload_authority()
-        return super().write(vals)
+            proof = self.env['gt.artwork.proof'].browse(vals.get('proof_id', wizard.proof_id.id))
+            proof._check_upload_authority()
+            values = dict(vals)
+            if {'proof_id', 'file_data', 'file_name'} & vals.keys():
+                metadata = validate_file(vals.get('file_data', wizard.file_data),
+                    vals.get('file_name', wizard.file_name),
+                    proof.company_id.sudo().artwork_max_file_mb * 1024 * 1024)
+                values.update({key: metadata[key] for key in ('file_data', 'file_name')})
+            super(UploadWizard, wizard).write(values)
+        return True
 
     def action_upload(self):
         self.ensure_one()

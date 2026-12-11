@@ -118,6 +118,15 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         for filename in ('../bad.pdf', 'C:\\bad.pdf', 'bad\n.pdf'):
             with self.assertRaises(ValidationError):
                 self.upload(self.proof(), file_name=filename)
+        import io
+        from pypdf import PdfWriter
+        writer = PdfWriter()
+        writer.add_blank_page(width=120, height=120)
+        writer.add_js('app.alert("synthetic")')
+        active_pdf = io.BytesIO()
+        writer.write(active_pdf)
+        with self.assertRaises(ValidationError):
+            self.upload(self.proof(), file_data=BinaryBytes(active_pdf.getvalue()))
 
     def test_t15_spoofing(self):
         with self.assertRaises(ValidationError):

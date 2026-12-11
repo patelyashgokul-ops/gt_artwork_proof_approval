@@ -22,12 +22,12 @@ class ArtworkProof(models.Model):
     _order = 'id desc'
 
     name = fields.Char(required=True, readonly=True, copy=False, default='New', index=True)
-    company_id = fields.Many2one('res.company', required=True, default=lambda s: s.env.company, index=True)
-    partner_id = fields.Many2one('res.partner', string='Customer', required=True, check_company=True, tracking=True)
+    company_id = fields.Many2one('res.company', required=True, default=lambda s: s.env.company, index=True, ondelete='restrict')
+    partner_id = fields.Many2one('res.partner', string='Customer', required=True, check_company=True, tracking=True, ondelete='restrict')
     responsible_id = fields.Many2one('res.users', required=True, default=lambda s: s.env.user,
-                                    check_company=True, domain=[('share', '=', False)], tracking=True)
-    designer_id = fields.Many2one('res.users', check_company=True, domain=[('share', '=', False)], tracking=True)
-    product_id = fields.Many2one('product.product', check_company=True)
+                                    check_company=True, domain=[('share', '=', False)], tracking=True, ondelete='restrict')
+    designer_id = fields.Many2one('res.users', check_company=True, domain=[('share', '=', False)], tracking=True, ondelete='restrict')
+    product_id = fields.Many2one('product.product', check_company=True, ondelete='restrict')
     sale_order_id = fields.Many2one('sale.order', check_company=True, ondelete='restrict')
     sale_order_line_id = fields.Many2one('sale.order.line', check_company=True, ondelete='restrict')
     artwork_title = fields.Char(required=True, tracking=True)
