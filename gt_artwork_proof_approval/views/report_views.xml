@@ -1,0 +1,11 @@
+<odoo>
+  <record id="production_release_print_button" model="ir.ui.view">
+    <field name="name">mrp.production.artwork.release.report</field><field name="model">mrp.production</field>
+    <field name="inherit_id" ref="production_artwork_form"/>
+    <field name="arch" type="xml"><xpath expr="//header" position="inside">
+      <button name="action_print_artwork_release" type="object" string="Print Artwork Release"
+              groups="gt_artwork_proof_approval.group_manager,gt_artwork_proof_approval.group_production"
+              invisible="not gt_artwork_binding_id"/>
+    </xpath></field>
+  </record>
+</odoo>

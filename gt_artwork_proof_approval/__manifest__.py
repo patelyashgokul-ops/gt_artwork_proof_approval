@@ -19,7 +19,7 @@
         'views/review_views.xml', 'views/portal_templates.xml',
         'security/production_rules.xml', 'views/integration_views.xml',
         'security/notification_rules.xml', 'data/notifications.xml',
-        'reports/artwork_reports.xml', 'views/notification_views.xml',
+        'reports/artwork_reports.xml', 'views/notification_views.xml', 'views/report_views.xml',
     ],
     'application': True,
     'installable': True,
