@@ -171,6 +171,8 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         other.write({'group_ids': [(4, self.env.ref(MODULE + 'group_designer').id)]})
         with self.assertRaises(AccessError):
             self.as_role(version._name, 'outsider').browse(version.id).read(['file_data'])
+        self.users['designer'].write({'group_ids': [(4, self.env.ref('base.group_allow_export').id)]})
+        self.assertEqual(version.export_data(['name'])['datas'], [['V001']])
         with self.assertRaises(AccessError):
             version.export_data(['file_data'])
         with self.assertRaises(AccessError):
