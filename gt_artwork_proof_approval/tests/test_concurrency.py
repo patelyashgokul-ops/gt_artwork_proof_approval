@@ -42,30 +42,38 @@ class TestArtworkConcurrency(TransactionCase):
             cr.commit()
         barrier = threading.Barrier(2)
 
-        def worker():
+        # Odoo's test server holds Registry._lock while running post tests.
+        # Initialize each independent cursor/environment in the test thread;
+        # each worker exclusively owns one real transaction thereafter.
+        cursors = [registry.cursor(), registry.cursor()]
+        for cursor in cursors:
+            api.Environment(cursor, uid, {'allowed_company_ids': [company_id]})
+            self.addCleanup(cursor.close)
+
+        def worker(cr):
             collided = False
             for attempt in range(3):
-                with registry.cursor() as cr:
-                    env = api.Environment(cr, uid, {'allowed_company_ids': [company_id]})
-                    try:
-                        # Establish both REPEATABLE READ snapshots before either writer proceeds.
-                        env['gt.artwork.proof'].browse(proof_id).read(['state'])
-                        if attempt == 0:
-                            barrier.wait(timeout=20)
-                        version = env['gt.artwork.version'].create({
-                            'proof_id': proof_id, 'file_name': 'race.pdf', 'file_data': BinaryBytes(raw)})
-                        cr.commit()
-                        return ('created', version.id, collided)
-                    except psycopg2.errors.SerializationFailure:
-                        cr.rollback()
-                        collided = True
-                    except UserError:
-                        cr.rollback()
-                        return ('draft_rejected', None, collided)
+                env = api.Environment(cr, uid, {'allowed_company_ids': [company_id]})
+                try:
+                    cr.execute("SET LOCAL lock_timeout = '15s'")
+                    # Establish both REPEATABLE READ snapshots before either writer proceeds.
+                    env['gt.artwork.proof'].browse(proof_id).read(['state'])
+                    if attempt == 0:
+                        barrier.wait(timeout=20)
+                    version = env['gt.artwork.version'].create({
+                        'proof_id': proof_id, 'file_name': 'race.pdf', 'file_data': BinaryBytes(raw)})
+                    cr.commit()
+                    return ('created', version.id, collided)
+                except psycopg2.errors.SerializationFailure:
+                    cr.rollback()
+                    collided = True
+                except UserError:
+                    cr.rollback()
+                    return ('draft_rejected', None, collided)
             raise AssertionError('Concurrency retry budget exhausted')
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [pool.submit(worker), pool.submit(worker)]
+            futures = [pool.submit(worker, cursor) for cursor in cursors]
             results = [future.result(timeout=60) for future in futures]
         self.assertCountEqual([r[0] for r in results], ['created', 'draft_rejected'])
         self.assertTrue(any(r[2] for r in results), 'Expected a real serialization conflict')
