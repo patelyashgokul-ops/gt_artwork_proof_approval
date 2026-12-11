@@ -4,6 +4,7 @@ import threading
 import uuid
 import faulthandler
 from pathlib import Path
+from unittest.mock import patch
 
 import psycopg2
 
@@ -72,9 +73,14 @@ class TestArtworkConcurrency(TransactionCase):
                     return ('draft_rejected', None, collided)
             raise AssertionError('Concurrency retry budget exhausted')
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [pool.submit(worker, cursor) for cursor in cursors]
-            results = [future.result(timeout=60) for future in futures]
+        # The startup lock is owned by the runner until post tests finish.
+        # Keep registry synchronization with a fresh test-local RLock, as the
+        # framework also substitutes the startup lock in registry_test_mode.
+        # Unlike registry_test_mode, do NOT replace real database cursors.
+        with patch.object(type(registry), '_lock', threading.RLock()):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(worker, cursor) for cursor in cursors]
+                results = [future.result(timeout=60) for future in futures]
         self.assertCountEqual([r[0] for r in results], ['created', 'draft_rejected'])
         self.assertTrue(any(r[2] for r in results), 'Expected a real serialization conflict')
         with registry.cursor() as cr:
