@@ -82,11 +82,18 @@ class Production(models.Model):
     gt_artwork_release_reference = fields.Char(related='gt_artwork_binding_id.release_id.name')
     gt_artwork_release_date = fields.Datetime(related='gt_artwork_binding_id.release_id.released_at')
     gt_artwork_approval_date = fields.Datetime(related='gt_artwork_binding_id.release_id.approval_datetime_snapshot')
+    gt_artwork_access_label = fields.Char(compute='_compute_artwork_access_label', string='Artwork Access')
     gt_artwork_started_at = fields.Datetime(readonly=True, copy=False)
     gt_artwork_status = fields.Selection(ARTWORK_STATUS, compute='_compute_artwork', string='Artwork Status', search='_search_artwork_status')
     gt_artwork_ready = fields.Boolean(compute='_compute_artwork', search='_search_artwork_ready')
     gt_artwork_hold = fields.Boolean(compute='_compute_artwork', search='_search_artwork_hold')
     gt_artwork_block_reason = fields.Char(compute='_compute_artwork')
+
+    @api.depends('state', 'gt_artwork_version_name')
+    def _compute_artwork_access_label(self):
+        for job in self:
+            label = 'Historical bound artwork; not authorization for new production' if job.state in ('done', 'cancel') else 'Current bound production artwork'
+            job.gt_artwork_access_label = f'{label} — {job.gt_artwork_version_name or "no binding"}'
 
     def _artwork_sources(self):
         self.ensure_one()
@@ -354,10 +361,10 @@ class Production(models.Model):
         return self.env['gt.artwork.proof']._operation_window.__func__(self, 'resolve')
 
     def action_download_released_artwork(self):
-        self._artwork_download()
+        self._artwork_download(audit=False)
         return {'type': 'ir.actions.act_url', 'url': f'/artwork/production/{self.id}/released', 'target': 'new'}
 
-    def _artwork_download(self):
+    def _artwork_download(self, audit=True):
         self.ensure_one()
         if self.env.user.share or not self.env.user.has_group('gt_artwork_proof_approval.group_production'):
             raise AccessError('An authenticated Artwork Production User is required.')
@@ -370,8 +377,9 @@ class Production(models.Model):
         result = job._artwork_result(integrity=True, historical=job.state in ('done', 'cancel'), ignore_hold=job.state in ('done', 'cancel'))
         if not result['ready']:
             raise UserError(result['explanation'])
-        self.env['gt.artwork.event']._record_event(result['proof'], 'released_artwork_downloaded',
-            'Historical artwork download' if job.state in ('done', 'cancel') else 'Current released artwork download', result['version'], production=self)
+        if audit:
+            self.env['gt.artwork.event']._record_event(result['proof'], 'released_artwork_downloaded',
+                'Historical artwork download' if job.state in ('done', 'cancel') else 'Current released artwork download', result['version'], production=self)
         return result['version'].with_context(bin_size=False)
 
     def action_start(self):
