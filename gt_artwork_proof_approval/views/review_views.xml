@@ -1,0 +1,35 @@
+<odoo>
+    <record id="view_proof_review_form" model="ir.ui.view">
+        <field name="name">gt.artwork.proof.review.form</field><field name="model">gt.artwork.proof</field>
+        <field name="inherit_id" ref="view_proof_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_submit']" position="attributes"><attribute name="string">Send for Review</attribute></xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_resend_invitation" string="Resend Review Invitation" type="object" groups="gt_artwork_proof_approval.group_manager" invisible="state != 'in_review'"/>
+                <button name="action_request_revision" string="Request New Revision" type="object" groups="gt_artwork_proof_approval.group_manager" invisible="state != 'approved'"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <div class="oe_button_box" name="button_box">
+                    <button type="object" name="action_review_records" context="{}" args="('gt.artwork.version',)" class="oe_stat_button" icon="fa-files-o"><field name="version_count" widget="statinfo" string="Versions"/></button>
+                    <button type="object" name="action_review_records" args="('gt.artwork.comment',)" class="oe_stat_button" icon="fa-comments"><field name="comment_count" widget="statinfo" string="Comments"/></button>
+                    <button type="object" name="action_review_records" args="('gt.artwork.approval',)" class="oe_stat_button" icon="fa-check"><field name="approval_count" widget="statinfo" string="Approvals"/></button>
+                </div>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Authorized Reviewers"><field name="reviewer_partner_ids" widget="many2many_tags" readonly="not id" groups="gt_artwork_proof_approval.group_manager"/>
+                    <p>Only explicitly authorized active portal contacts of this customer may review. Additional contacts require manager authorization.</p></page>
+                <page string="Customer Review"><group><field name="review_deadline" readonly="state != 'draft'"/><field name="approval_cycle"/>
+                    <field name="review_requested_at"/><field name="review_requested_by"/><field name="last_customer_response_at"/>
+                    <field name="last_invitation_at"/></group>
+                    <field name="invitation_mail_ids" groups="gt_artwork_proof_approval.group_manager" readonly="1"><list create="false" edit="false" delete="false"><field name="subject"/><field name="email_to"/><field name="state"/><field name="failure_reason"/></list></field>
+                </page>
+                <page string="Version Comparison"><p>Customers can compare any two submitted versions using My Artwork Proofs. Draft files remain private.</p><field name="version_ids" readonly="1"><list create="false" edit="false" delete="false"><field name="name"/><field name="revision_notes"/><field name="submitted_at"/><field name="file_name"/><field name="file_size"/><field name="state"/></list></field></page>
+                <page string="Customer Comments"><field name="comment_ids" readonly="1"><list create="false" edit="false" delete="false"><field name="version_id"/><field name="author_partner_id"/><field name="comment_datetime"/><field name="comment_type"/><field name="visibility"/><field name="comment_text"/></list></field></page>
+                <page string="Approval History"><field name="approval_ids" readonly="1"><list create="false" edit="false" delete="false"><field name="approval_cycle"/><field name="version_id"/><field name="decision"/><field name="approver_name_snapshot"/><field name="decision_datetime"/><field name="file_checksum_snapshot"/><field name="customer_note"/></list></field></page>
+                <page string="Approved Artwork"><group><field name="approved_version_id" string="Effective Approved Version"/><field name="last_approved_version_id" string="Last Historically Approved Version"/></group>
+                    <p>The effective pointer is cleared when a new cycle opens. Historical approvals remain evidence only. Manufacturing release is not implemented in this phase.</p></page>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_revision_wizard" model="ir.ui.view"><field name="name">gt.artwork.revision.wizard.form</field><field name="model">gt.artwork.revision.wizard</field><field name="arch" type="xml"><form string="Request New Revision"><group><field name="proof_id" readonly="1"/><field name="reason"/><field name="file_name"/><field name="file_data" filename="file_name"/><field name="revision_notes"/></group><footer><button name="action_reopen" type="object" string="Open New Cycle and Upload" class="btn-primary"/><button special="cancel" string="Cancel"/></footer></form></field></record>
+</odoo>
