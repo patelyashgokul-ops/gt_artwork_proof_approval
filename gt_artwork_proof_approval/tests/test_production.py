@@ -591,6 +591,34 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         job, proof, version = self.bound()
         data = job.with_user(self.users['production']).read(['gt_artwork_file_name', 'gt_artwork_checksum', 'gt_artwork_status'])
         self.assertEqual(data[0]['gt_artwork_status'], 'ready')
+        for role in ('manager', 'production'):
+            model = self.as_role('mrp.production', role)
+            for view_type, identifier in (('list', 'mrp.mrp_production_tree_view'), ('search', 'mrp.view_mrp_production_filter')):
+                xml = etree.fromstring(model.get_view(self.env.ref(identifier).id, view_type)['arch'])
+                self.assertEqual(xml.tag, view_type)
+                if view_type == 'search':
+                    for name in ('artwork_required', 'artwork_pending', 'artwork_release_pending', 'artwork_ready',
+                                 'artwork_blocked', 'artwork_hold', 'artwork_integrity'):
+                        self.assertTrue(xml.xpath(f'//filter[@name="{name}"]'))
+        monetary = self.as_role('sale.order').fields_get(['amount_total', 'currency_id'])
+        self.assertEqual(monetary['amount_total']['type'], 'monetary')
+        self.assertEqual(monetary['amount_total']['currency_field'], 'currency_id')
+
+    def test_controlled_operation_wizard(self):
+        order, proof, version = self.linked()
+        action = proof.action_release_for_production()
+        wizard = self.as_role('gt.artwork.operation.wizard').with_context(action['context']).create({'reason': 'Wizard release'})
+        with self.assertRaises(ValidationError):
+            wizard.action_apply()
+        wizard.confirmed = True
+        wizard.action_apply()
+        self.assertTrue(proof.release_id.effective)
+        job = self.mo(order)
+        action = job.action_artwork_associate()
+        wizard = self.as_role('gt.artwork.operation.wizard').with_context(action['context']).create({
+            'proof_id': proof.id, 'partner_id': self.customer_a.id, 'reason': 'Wizard exact binding', 'confirmed': True})
+        wizard.action_apply()
+        self.assertTrue(job.gt_artwork_binding_id)
 
     def test_scenario_a_successful_printing(self):
         order, proof, v1 = self.linked(approved=False)
