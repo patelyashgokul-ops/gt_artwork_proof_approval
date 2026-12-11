@@ -25,8 +25,9 @@ class ReportHelpers(ProductionFixtures):
     def render(self, kind, ids, role='manager', pdf=False):
         reports = self.as_role('ir.actions.report', role)
         if pdf:
-            result, format_ = reports.with_context(force_report_rendering=True)._render_qweb_pdf(
-                MODULE + 'report_' + kind, res_ids=ids)
+            with self.allow_pdf_render():
+                result, format_ = reports.with_context(force_report_rendering=True)._render_qweb_pdf(
+                    MODULE + 'report_' + kind, res_ids=ids)
             self.assertEqual(format_, 'pdf')
             self.assertTrue(result.startswith(b'%PDF'))
             return result
