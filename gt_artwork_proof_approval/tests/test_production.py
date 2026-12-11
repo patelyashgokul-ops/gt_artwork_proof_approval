@@ -5,7 +5,7 @@ from lxml import etree
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, new_test_user
 from odoo.tools import BinaryBytes
 
 from .common import ArtworkFixtures, MODULE
@@ -677,8 +677,27 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
     def test_scenario_f_company_association(self):
         job, proof, version = self.bound()
         job_b = self.as_role('mrp.production', 'manager_b')
-        self.users['manager_b'].write({'group_ids': [Command.link(self.env.ref('mrp.group_mrp_user').id)]})
+        self.users['manager_b'].write({'group_ids': [Command.link(self.env.ref('mrp.group_mrp_user').id),
+            Command.link(self.env.ref('product.group_product_manager').id)]})
+        self.product_b.with_user(self.users['manager_b']).with_context(allowed_company_ids=self.company_b.ids).write({'gt_artwork_required': True})
+        portal_b = new_test_user(self.env, login='scenario_f_reviewer_b', groups='base.group_portal',
+            context={'no_reset_password': True}, company_id=self.company_b.id, company_ids=[Command.set(self.company_b.ids)])
+        portal_b.partner_id.write({'parent_id': self.customer_b.id, 'email': 'company-b@example.test'})
+        proof_b = self.as_role('gt.artwork.proof', 'manager_b').create({'partner_id': self.customer_b.id,
+            'product_id': self.product_b.id, 'artwork_title': 'Company B private artwork',
+            'reviewer_partner_ids': [Command.set(portal_b.partner_id.ids)]})
+        version_b = self.as_role('gt.artwork.version', 'manager_b').create({'proof_id': proof_b.id,
+            'file_name': 'company-b.pdf', 'file_data': BinaryBytes(self.files['pdf'])})
+        proof_b.action_submit()
+        proof_b.with_user(portal_b)._customer_response(proof_b.id, version_b.id, 1, 'approved', confirmed=True)
+        proof_b._release('Company B release')
         production_b = job_b.create({'product_id': self.product_b.id, 'product_qty': 1})
+        production_b.action_confirm()
+        production_b._artwork_associate(proof_b, self.customer_b, 'Company B binding')
+        with self.assertRaises(AccessError):
+            production_b.with_user(self.users['production']).with_context(allowed_company_ids=self.company_a.ids)._artwork_download()
+        with self.assertRaises(AccessError):
+            job.with_user(self.users['production'])._artwork_associate(proof_b, self.customer_b, 'Cross-company release attempt')
         with self.assertRaises((AccessError, UserError)):
             production_b._artwork_associate(proof.with_user(self.users['manager_b']), self.customer_a, 'Forbidden cross-company')
 
