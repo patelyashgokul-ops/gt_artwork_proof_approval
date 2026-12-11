@@ -45,12 +45,18 @@ class ArtworkFixtures:
         # Sales access is granted explicitly, not implied by artwork groups.
         cls.users['manager'].write({'group_ids': [(4, cls.env.ref('sales_team.group_sale_salesman_all_leads').id)]})
         cls.product = cls.env['product.product'].create({'name': 'Synthetic Printed Carton', 'company_id': cls.company_a.id})
+        cls.product_other = cls.env['product.product'].create({'name': 'Synthetic Other Carton', 'company_id': cls.company_a.id})
+        cls.product_b = cls.env['product.product'].create({'name': 'Synthetic Carton B', 'company_id': cls.company_b.id})
         cls.order = cls.env['sale.order'].with_company(cls.company_a).create({
             'partner_id': cls.customer_a.id, 'company_id': cls.company_a.id, 'user_id': cls.users['manager'].id,
             'order_line': [(0, 0, {'product_id': cls.product.id, 'product_uom_qty': 1, 'price_unit': 10})],
         })
         cls.order_other = cls.env['sale.order'].with_company(cls.company_a).create({
             'partner_id': cls.customer_other.id, 'company_id': cls.company_a.id, 'user_id': cls.users['manager'].id})
+        cls.order_b = cls.env['sale.order'].with_company(cls.company_b).create({
+            'partner_id': cls.customer_b.id, 'company_id': cls.company_b.id, 'user_id': cls.users['manager_b'].id,
+            'order_line': [(0, 0, {'product_id': cls.product_b.id, 'product_uom_qty': 1, 'price_unit': 10})],
+        })
         cls.files = samples()
 
     def as_role(self, model, role='manager'):

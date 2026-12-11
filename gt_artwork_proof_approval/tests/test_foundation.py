@@ -46,8 +46,8 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
     def test_t05_sales_mismatch(self):
         for vals in ({'sale_order_line_id': self.order.order_line.id, 'sale_order_id': self.order_other.id},
                      {'sale_order_id': self.order_other.id},
-                     {'sale_order_line_id': self.order.order_line.id, 'product_id': self.env.ref('product.product_product_4').id}
-                     if self.env.ref('product.product_product_4', False) else {'sale_order_id': self.order.id, 'partner_id': self.customer_other.id}):
+                     {'sale_order_line_id': self.order.order_line.id, 'product_id': self.product_other.id},
+                     {'sale_order_id': self.order.id, 'partner_id': self.customer_other.id}):
             with self.assertRaises(ValidationError), self.cr.savepoint():
                 self.proof(**vals)
 
@@ -255,6 +255,10 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
             self.proof(partner_id=self.customer_b.id)
         with self.assertRaises(AccessError):
             self.proof(company_id=self.company_b.id)
+        with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            self.proof(product_id=self.product_b.id)
+        with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            self.proof(sale_order_line_id=self.order_b.order_line.id)
         with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
             self.proof(designer_id=self.users['manager_b'].id)
 
