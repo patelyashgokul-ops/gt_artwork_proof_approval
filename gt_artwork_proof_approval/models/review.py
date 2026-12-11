@@ -13,7 +13,7 @@ STATEMENT = ('I confirm that I have reviewed this artwork version and approve th
              'file for the agreed printing or packaging requirements.')
 PROTECTED.update({'review_requested_at', 'review_requested_by', 'last_customer_response_at',
                   'approval_cycle', 'approval_ids', 'comment_ids', 'approval_count', 'comment_count',
-                  'last_approved_version_id', 'invitation_mail_ids', 'last_invitation_at', 'customer_organization_id'})
+                  'last_approved_version_id', 'invitation_mail_ids', 'invitation_status', 'last_invitation_at', 'customer_organization_id'})
 
 
 def text_value(value, required=True):
@@ -41,6 +41,15 @@ class ArtworkReview(models.Model):
     invitation_mail_ids = fields.Many2many('mail.mail', 'gt_artwork_invitation_rel', 'proof_id', 'mail_id', readonly=True, copy=False,
                                           groups='gt_artwork_proof_approval.group_manager')
     last_invitation_at = fields.Datetime(readonly=True, copy=False)
+    invitation_status = fields.Text(compute='_compute_invitation_status', groups='gt_artwork_proof_approval.group_manager')
+
+    def _compute_invitation_status(self):
+        labels = {'outgoing': 'Queued', 'sent': 'Sent to mail transport', 'exception': 'Failed', 'cancel': 'Cancelled'}
+        for proof in self:
+            proof.invitation_status = '\n'.join(
+                f'{mail.email_to}: {labels.get(mail.state, mail.state)}' +
+                (f' — {mail.failure_reason}' if mail.state == 'exception' and mail.failure_reason else '')
+                for mail in proof.invitation_mail_ids.sudo())
 
     @api.depends('approval_ids', 'comment_ids')
     def _compute_review_counts(self):
@@ -188,7 +197,7 @@ class ArtworkReview(models.Model):
                           '<p>Sign in to approve this exact version or request changes.</p>').format(
                 self.name, self.artwork_title, self.current_version_id.name, self.review_deadline,
                 self.get_base_url() + f'/my/artwork/{self.id}')
-            mails |= self.env['mail.mail'].sudo().create({'subject': f'Artwork review: {self.name}',
+            mails |= self.env['mail.mail'].with_context({}).sudo().create({'subject': f'Artwork review: {self.name}',
                 'body_html': body, 'email_to': partner.email, 'email_from': self.company_id.partner_id.email_formatted
                     or self.env.user.email_formatted, 'auto_delete': False})
         super(ArtworkProof, self).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})

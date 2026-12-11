@@ -21,7 +21,7 @@
                 <page string="Customer Review"><group><field name="review_deadline" readonly="state != 'draft'"/><field name="approval_cycle"/>
                     <field name="review_requested_at"/><field name="review_requested_by"/><field name="last_customer_response_at"/>
                     <field name="last_invitation_at"/></group>
-                    <field name="invitation_mail_ids" groups="gt_artwork_proof_approval.group_manager" readonly="1"><list create="false" edit="false" delete="false"><field name="subject"/><field name="email_to"/><field name="state"/><field name="failure_reason"/></list></field>
+                    <field name="invitation_status" groups="gt_artwork_proof_approval.group_manager" readonly="1"/>
                 </page>
                 <page string="Version Comparison"><p>Customers can compare any two submitted versions using My Artwork Proofs. Draft files remain private.</p><field name="version_ids" readonly="1"><list create="false" edit="false" delete="false"><field name="name"/><field name="revision_notes"/><field name="submitted_at"/><field name="file_name"/><field name="file_size"/><field name="state"/></list></field></page>
                 <page string="Customer Comments"><field name="comment_ids" readonly="1"><list create="false" edit="false" delete="false"><field name="version_id"/><field name="author_partner_id"/><field name="comment_datetime"/><field name="comment_type"/><field name="visibility"/><field name="comment_text"/></list></field></page>

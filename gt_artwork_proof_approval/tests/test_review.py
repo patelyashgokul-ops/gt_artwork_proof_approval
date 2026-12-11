@@ -79,9 +79,10 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
 
     def test_p2_t22_invitation(self):
         proof, version = self.submitted()
-        mails = proof.invitation_mail_ids
+        mails = proof.invitation_mail_ids.sudo()
         self.assertEqual(len(mails), 1)
         self.assertEqual(mails.state, 'outgoing')
+        self.assertIn('Queued', proof.invitation_status)
         self.assertIn(f'/my/artwork/{proof.id}', mails.body_html)
         for value in (proof.name, version.name, str(proof.review_deadline)):
             self.assertIn(value, mails.body_html)
