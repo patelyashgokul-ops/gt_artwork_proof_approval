@@ -1,5 +1,6 @@
 """Append-only production authorization and the shared readiness policy."""
 import logging
+import hashlib
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -183,6 +184,11 @@ class Readiness(models.AbstractModel):
                 return block('version_mismatch', 'The manufacturing binding does not match the authorized production release. Controlled rebinding is required.')
             checksums.append(binding.file_checksum_snapshot)
         try:
+            if not integrity:
+                # UI and search results also detect byte corruption, without
+                # notifications or audit writes during computed evaluation.
+                binary = version.with_context(bin_size=False).file_data
+                checksums.append(hashlib.sha256(binary.content).hexdigest() if binary else '')
             if len(set(checksums)) != 1:
                 if integrity:
                     version._notify_integrity_failure()

@@ -196,7 +196,8 @@ when it is invalid. Original bindings remain historical evidence. A split never
 creates another release. Ambiguous artwork demand and artwork merges are blocked.
 
 Integrity checks parse and hash the whole approved file at release, download and
-each protected execution boundary. Large files and operations with many move
+each protected execution boundary. Readiness displays and integrity search also
+hash the approved bytes without emitting audit/notification side effects. Large files and operations with many move
 writes cost additional CPU/memory; validation is never disabled for performance.
 Failures preserve evidence and log safe identifiers outside transaction rollback.
 Committed file failures also queue internal email and deduplicated manager TODO
