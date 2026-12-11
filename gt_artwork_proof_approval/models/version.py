@@ -1,8 +1,12 @@
-from odoo import api, fields, models
+import logging
+
+from odoo import api, fields, models, SUPERUSER_ID
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .artwork import ArtworkProof
 from .file_validation import validate_file
+
+_logger = logging.getLogger(__name__)
 
 
 class ArtworkVersion(models.Model):
@@ -27,6 +31,7 @@ class ArtworkVersion(models.Model):
     uploaded_at = fields.Datetime(required=True, readonly=True)
     submitted_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     submitted_at = fields.Datetime(readonly=True)
+    approval_cycle = fields.Integer(readonly=True, copy=False)
     state = fields.Selection([(s, s.replace('_', ' ').title()) for s in (
         'draft', 'submitted', 'changes_requested', 'approved', 'superseded', 'cancelled')],
         required=True, default='draft', readonly=True)
@@ -115,10 +120,37 @@ class ArtworkVersion(models.Model):
 
     def _verify_integrity(self):
         self.ensure_one()
-        data = validate_file(self.file_data, self.file_name,
-                             self.company_id.sudo().artwork_max_file_mb * 1024 * 1024)
-        if any(data[key] != self[key] for key in ('file_checksum', 'file_size', 'file_mimetype', 'file_name')):
-            raise ValidationError('Artwork integrity verification failed.')
+        try:
+            data = validate_file(self.file_data, self.file_name, 100 * 1024 * 1024)
+            if any(data[key] != self[key] for key in ('file_checksum', 'file_size', 'file_mimetype', 'file_name')):
+                raise ValidationError('Artwork integrity verification failed.')
+        except ValidationError:
+            # Server log evidence survives the failing business transaction.
+            _logger.error('file_integrity_failure proof=%s version=%s actor=%s company=%s',
+                          self.proof_id.id, self.id, self.env.uid, self.company_id.id)
+            self._notify_integrity_failure()
+            raise ValidationError('Artwork integrity verification failed. Contact the artwork manager.') from None
+
+    def _notify_integrity_failure(self):
+        # An independent committed mail queue is essential: notifications in the
+        # rejected approval transaction would be rolled back with the evidence.
+        proof = self.proof_id
+        recipient = proof.responsible_id.email
+        with self.env.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            if recipient:
+                env['mail.mail'].create({'subject': 'Artwork integrity failure',
+                    'body_html': f'<p>Artwork proof #{proof.id}, version #{self.id}: integrity verification failed. Investigate storage.</p>',
+                    'email_to': recipient, 'email_from': 'artwork-integrity@localhost', 'auto_delete': False})
+            # Uncommitted synthetic/initial uploads may not yet exist here.
+            cr.execute('SELECT id FROM gt_artwork_version WHERE id=%s', [self.id])
+            if cr.fetchone():
+                from .event import ArtworkEvent
+                super(ArtworkEvent, env['gt.artwork.event']).create({
+                    'proof_id': proof.id, 'version_id': self.id, 'company_id': self.company_id.id,
+                    'user_id': self.env.uid, 'event_datetime': fields.Datetime.now(),
+                    'event_type': 'file_integrity_failure', 'description': 'Stored artwork integrity verification failed.'})
+            cr.commit()
 
     @api.constrains('previous_version_id', 'proof_id', 'version_number')
     def _check_chain(self):

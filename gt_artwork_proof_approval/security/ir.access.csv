@@ -11,3 +11,10 @@ gt_artwork_event_manager,Artwork manager gt.artwork.event,gt.artwork.event,group
 gt_artwork_upload_wizard_designer,Artwork designer gt.artwork.upload.wizard,gt.artwork.upload.wizard,group_designer,crud,"[('proof_id.designer_id', '=', user.id)]"
 gt_artwork_upload_wizard_manager,Artwork manager gt.artwork.upload.wizard,gt.artwork.upload.wizard,group_manager,crud,
 gt_artwork_configuration_wizard_manager,Artwork manager gt.artwork.configuration.wizard,gt.artwork.configuration.wizard,group_manager,crud,
+gt_artwork_comment_user,Artwork comment user,gt.artwork.comment,group_user,r,"[('proof_id.responsible_id', '=', user.id)]"
+gt_artwork_comment_designer,Artwork comment designer,gt.artwork.comment,group_designer,r,"[('proof_id.designer_id', '=', user.id)]"
+gt_artwork_comment_manager,Artwork comment manager,gt.artwork.comment,group_manager,r,""
+gt_artwork_approval_user,Artwork approval user,gt.artwork.approval,group_user,r,"[('proof_id.responsible_id', '=', user.id)]"
+gt_artwork_approval_designer,Artwork approval designer,gt.artwork.approval,group_designer,r,"[('proof_id.designer_id', '=', user.id)]"
+gt_artwork_approval_manager,Artwork approval manager,gt.artwork.approval,group_manager,r,""
+gt_artwork_revision_wizard_manager,Artwork revision wizard manager,gt.artwork.revision.wizard,group_manager,crud,
