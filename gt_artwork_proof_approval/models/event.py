@@ -40,7 +40,7 @@ class ArtworkEvent(models.Model):
         if version and version.proof_id != proof:
             raise AccessError('Audit version does not belong to proof.')
         # Private, server-only entry point. No context switch or public bypass flag.
-        return super(ArtworkEvent, self.sudo()).create({
+        return super(ArtworkEvent, self.with_context({}).sudo()).create({
             'proof_id': proof.id, 'version_id': version.id if version else False,
             'company_id': proof.company_id.id, 'event_type': event_type,
             'event_datetime': fields.Datetime.now(), 'user_id': self.env.uid,
