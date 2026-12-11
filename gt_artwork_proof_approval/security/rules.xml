@@ -14,4 +14,5 @@
 <record id="gt_artwork_upload_wizard_company" model="ir.rule"><field name="name">Mandatory artwork company isolation</field><field name="model_id" ref="model_gt_artwork_upload_wizard"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
 <record id="gt_artwork_upload_wizard_designer" model="ir.rule"><field name="name">Artwork designer scope</field><field name="model_id" ref="model_gt_artwork_upload_wizard"/><field name="groups" eval="[(4, ref('group_designer'))]"/><field name="domain_force">[('proof_id.designer_id', '=', user.id)]</field></record>
 <record id="gt_artwork_upload_wizard_manager" model="ir.rule"><field name="name">Artwork manager scope</field><field name="model_id" ref="model_gt_artwork_upload_wizard"/><field name="groups" eval="[(4, ref('group_manager'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
+<record id="configuration_company" model="ir.rule"><field name="name">Artwork configuration companies</field><field name="model_id" ref="model_gt_artwork_configuration_wizard"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
 </odoo>
