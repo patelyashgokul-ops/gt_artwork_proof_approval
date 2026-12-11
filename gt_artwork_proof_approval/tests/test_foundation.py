@@ -370,3 +370,49 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
         self.assertEqual(replacement.state, 'cancelled')
         with self.assertRaises(UserError):
             self.upload(proof, revision_notes='Blocked')
+
+    def test_revision_notes_required_without_partial_upload(self):
+        proof = self.proof()
+        original = self.upload(proof)
+        proof.action_submit()
+        events_before = len(proof.event_ids)
+        for notes in (False, '', '   '):
+            with self.assertRaises(ValidationError):
+                self.upload(proof, revision_notes=notes)
+            self.assertEqual(proof.state, 'in_review')
+            self.assertEqual(proof.current_version_id, original)
+            self.assertEqual(proof.version_counter, 1)
+            self.assertEqual(proof.version_count, 1)
+            self.assertEqual(len(proof.event_ids), events_before)
+
+    def test_submission_checksum_failure_is_atomic(self):
+        proof = self.proof()
+        version = self.upload(proof)
+        events_before = len(proof.event_ids)
+        # Simulate storage corruption below ORM protections, inside this test's
+        # rolled-back transaction. A submission must detect it independently.
+        version.flush_recordset(['file_checksum'])
+        self.cr.execute('UPDATE gt_artwork_version SET file_checksum=%s WHERE id=%s',
+                        ('0' * 64, version.id))
+        version.invalidate_recordset(['file_checksum'])
+        with self.assertRaises(ValidationError):
+            proof.action_submit()
+        self.assertEqual(proof.state, 'draft')
+        self.assertEqual(version.state, 'draft')
+        self.assertFalse(version.submitted_by)
+        self.assertFalse(version.submitted_at)
+        self.assertFalse(proof.submitted_once)
+        self.assertEqual(len(proof.event_ids), events_before)
+
+    def test_multi_company_manager_selected_company_intersection(self):
+        foreign = self.as_role('gt.artwork.proof', 'manager_b').create({
+            'partner_id': self.customer_b.id, 'artwork_title': 'Selected company boundary'})
+        self.users['manager'].write({'company_ids': [(4, self.company_b.id)]})
+        manager_model = self.as_role('gt.artwork.proof', 'manager')
+        with self.assertRaises(AccessError):
+            manager_model.browse(foreign.id).read(['artwork_title'])
+        selected = manager_model.with_context(allowed_company_ids=[self.company_a.id, self.company_b.id])
+        self.assertEqual(selected.browse(foreign.id).read(['artwork_title'])[0]['artwork_title'],
+                         'Selected company boundary')
+        with self.assertRaises(AccessError):
+            self.as_role('gt.artwork.configuration.wizard', 'user').default_get(['max_file_mb'])
