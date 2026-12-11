@@ -11,6 +11,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.addons.mail.tests.common import MockEmail
+from odoo.tools import BinaryBytes
 
 from .test_review import ReviewFixtures
 from .common import MODULE
@@ -71,7 +72,7 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
             'review_deadline': '2027-01-20', 'reviewer_partner_ids': [(6, 0, self.other_portal.partner_id.ids)]})
         self.as_role('gt.artwork.version', 'manager_b').create({
             'proof_id': b.id, 'file_name': 'company-b.pdf',
-            'file_data': __import__('odoo').tools.BinaryBytes(self.files['pdf'])})
+            'file_data': BinaryBytes(self.files['pdf'])})
         with freeze_time('2027-01-15'):
             b.action_submit()
         self.cron('2027-01-18 12:00:00')
