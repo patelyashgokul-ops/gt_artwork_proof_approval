@@ -86,7 +86,7 @@ class SaleLine(models.Model):
                 raise AccessError('Product requires artwork.')
             values.setdefault('gt_artwork_required', required)
             order = self.env['sale.order'].browse(values.get('order_id'))
-            values['gt_artwork_requirement_locked'] = order.state in ('sale', 'cancel')
+            values['gt_artwork_requirement_locked'] = bool(values['gt_artwork_required'] and order.state in ('sale', 'cancel'))
             prepared.append(values)
         clean = self.with_context({k: v for k, v in self.env.context.items() if not k.startswith('default_gt_artwork_')})
         return super(SaleLine, clean).create(prepared)
@@ -100,7 +100,7 @@ class SaleLine(models.Model):
                 for line in self:
                     if ('order_id' in values and values['order_id'] != line.order_id.id) or (
                         'product_id' in values and values['product_id'] != line.product_id.id):
-                        if line.gt_artwork_proof_id or line.gt_artwork_requirement_locked:
+                        if line.gt_artwork_proof_id or (line.gt_artwork_requirement_locked and line.gt_artwork_required):
                             raise UserError('Create a separate sales line for a different product, variant or order.')
                     if 'gt_artwork_required' in values and values['gt_artwork_required'] != line.gt_artwork_required:
                         if line.gt_artwork_requirement_locked or line.gt_artwork_proof_id:
@@ -109,7 +109,9 @@ class SaleLine(models.Model):
                             raise AccessError('Only an Artwork Manager may change an unlocked artwork requirement; required products cannot be exempted.')
             if 'product_id' in values:
                 for line in self:
-                    vals = dict(values, gt_artwork_required=self.env['product.product'].browse(values['product_id']).gt_artwork_required)
+                    required = self.env['product.product'].browse(values['product_id']).gt_artwork_required
+                    vals = dict(values, gt_artwork_required=required,
+                                gt_artwork_requirement_locked=bool(required and line.order_id.state in ('sale', 'cancel')))
                     super(SaleLine, line).write(vals)
                 return True
             return super().write(values)
@@ -196,7 +198,7 @@ class SalesOrder(models.Model):
 
     def action_confirm(self):
         with self.env.cr.savepoint():
-            lines = self.order_line.filtered(lambda l: not l.display_type)
+            lines = self.order_line.filtered(lambda l: not l.display_type and l.gt_artwork_required)
             if lines:
                 lines._artwork_lock()
                 super(SaleLine, lines).write({'gt_artwork_requirement_locked': True})

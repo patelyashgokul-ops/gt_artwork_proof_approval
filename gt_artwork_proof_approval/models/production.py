@@ -214,14 +214,19 @@ class Production(models.Model):
             values = dict(original)
             if any(k.startswith('gt_artwork_') for k in values):
                 raise AccessError('Manufacturing artwork identity requires controlled association.')
-            if values.get('state') in ('progress', 'to_close', 'done') or values.get('qty_producing'):
-                raise UserError('Create a planned manufacturing order before recording production.')
             defaults = self.default_get(['product_id', 'sale_line_id'])
             values.setdefault('product_id', defaults.get('product_id'))
             values.setdefault('sale_line_id', defaults.get('sale_line_id', False))
             product = self.env['product.product'].browse(values.get('product_id'))
             line = self.env['sale.order.line'].sudo().browse(values.get('sale_line_id'))
             values['gt_artwork_required'] = bool(product.gt_artwork_required or line.gt_artwork_required)
+            if values['gt_artwork_required'] and (values.get('state') in ('progress', 'to_close', 'done') or values.get('qty_producing')):
+                raise UserError('Create a planned manufacturing order before recording production.')
+            if not values['gt_artwork_required']:
+                physical_defaults = self.default_get(['state', 'qty_producing'])
+                for key in ('state', 'qty_producing'):
+                    if key in physical_defaults:
+                        values.setdefault(key, physical_defaults[key])
             values['gt_artwork_requirement_locked'] = True
             values.update(gt_artwork_partner_id=False, gt_artwork_proof_id=False,
                           gt_artwork_binding_id=False, gt_artwork_started_at=False)
@@ -230,7 +235,7 @@ class Production(models.Model):
             from .sales import SaleLine
             for values in prepared:
                 line = self.env['sale.order.line'].sudo().browse(values.get('sale_line_id'))
-                if line:
+                if line and line.gt_artwork_required:
                     if line.company_id.id != values.get('company_id', self.env.company.id):
                         raise AccessError('Manufacturing and sales demand companies must match.')
                     line._artwork_lock()
