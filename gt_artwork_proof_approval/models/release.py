@@ -10,6 +10,15 @@ from .review import text_value
 _logger = logging.getLogger(__name__)
 PROTECTED.update({'release_id', 'release_ids'})
 MANAGER = 'gt_artwork_proof_approval.group_manager'
+ARTWORK_STATUS = [
+    ('not_required', 'Not Required'), ('proof_missing', 'Artwork Missing'),
+    ('approval_pending', 'Pending Customer Approval'), ('changes_requested', 'Changes Requested'),
+    ('approval_invalid', 'Invalid Customer Approval'), ('revision_pending', 'Revision Pending'),
+    ('release_missing', 'Approved — Awaiting Release'), ('release_invalid', 'Invalid Production Release'),
+    ('version_mismatch', 'Artwork Version Mismatch'), ('customer_mismatch', 'Customer Mismatch'),
+    ('product_mismatch', 'Product / Variant Mismatch'), ('company_mismatch', 'Company Mismatch'),
+    ('source_ambiguous', 'Ambiguous Sales Demand'), ('file_integrity_failure', 'Integrity Failure'),
+    ('production_hold', 'Production Hold'), ('ready', 'Released for Production')]
 
 
 def manager(record):

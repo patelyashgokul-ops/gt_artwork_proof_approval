@@ -3,7 +3,7 @@ import logging
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-from .release import manager
+from .release import manager, ARTWORK_STATUS
 from .review import text_value
 
 _logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ class Production(models.Model):
     gt_artwork_release_date = fields.Datetime(related='gt_artwork_binding_id.release_id.released_at')
     gt_artwork_approval_date = fields.Datetime(related='gt_artwork_binding_id.release_id.approval_datetime_snapshot')
     gt_artwork_started_at = fields.Datetime(readonly=True, copy=False)
-    gt_artwork_status = fields.Char(compute='_compute_artwork', string='Artwork Status', search='_search_artwork_status')
+    gt_artwork_status = fields.Selection(ARTWORK_STATUS, compute='_compute_artwork', string='Artwork Status', search='_search_artwork_status')
     gt_artwork_ready = fields.Boolean(compute='_compute_artwork', search='_search_artwork_ready')
     gt_artwork_hold = fields.Boolean(compute='_compute_artwork', search='_search_artwork_hold')
     gt_artwork_block_reason = fields.Char(compute='_compute_artwork')

@@ -2,7 +2,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .artwork import ArtworkProof
-from .release import MANAGER, manager
+from .release import MANAGER, ARTWORK_STATUS
 
 
 class ProductTemplate(models.Model):
@@ -31,7 +31,7 @@ class SaleLine(models.Model):
     gt_artwork_requirement_locked = fields.Boolean(readonly=True, copy=False)
     gt_artwork_proof_id = fields.Many2one('gt.artwork.proof', string='Artwork Proof', readonly=True, copy=False,
                                          check_company=True, ondelete='restrict')
-    gt_artwork_status = fields.Char(compute='_compute_artwork', string='Artwork Status')
+    gt_artwork_status = fields.Selection(ARTWORK_STATUS, compute='_compute_artwork', string='Artwork Status')
     gt_artwork_current_version_id = fields.Many2one('gt.artwork.version', compute='_compute_artwork')
     gt_artwork_approved_version_id = fields.Many2one('gt.artwork.version', compute='_compute_artwork')
     gt_artwork_release_id = fields.Many2one('gt.artwork.release', compute='_compute_artwork')
