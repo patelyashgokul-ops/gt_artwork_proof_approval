@@ -766,3 +766,17 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         self.assertFalse(job.gt_artwork_binding_id)
         self.revision(proof)
         self.assertTrue(job._artwork_open_holds())
+
+    def test_physical_creation_contexts_cannot_bypass_gate(self):
+        job = self.mo(self.sales())
+        with self.assertRaises(UserError):
+            self.as_role('stock.move').with_context(default_raw_material_production_id=job.id,
+                default_state='done').create({'product_id': self.product_other.id, 'product_uom_qty': 1,
+                    'uom_id': self.product_other.uom_id.id, 'location_id': job.location_src_id.id,
+                    'location_dest_id': job.product_id.property_stock_production.id})
+        with self.assertRaises(UserError):
+            self.as_role('stock.move.line').with_context(default_move_id=job.move_finished_ids.id,
+                default_picked=True).create({'quantity': 1})
+        with self.assertRaises(UserError):
+            self.as_role('mrp.workorder').with_context(default_production_id=job.id,
+                default_state='progress').create({'name': 'Forged active operation'})

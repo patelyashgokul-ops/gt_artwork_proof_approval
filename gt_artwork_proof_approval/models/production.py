@@ -435,12 +435,12 @@ class Workorder(models.Model):
     def create(self, vals_list):
         with self.env.cr.savepoint():
             for values in vals_list:
-                if values.get('state') in ('progress', 'done') or values.get('qty_produced', 0) > 0:
+                defaults = self.default_get(['state', 'qty_produced', 'qty_producing', 'production_id'])
+                physical = dict(defaults, **values)
+                if physical.get('state') in ('progress', 'done') or physical.get('qty_produced', 0) > 0 or physical.get('qty_producing', 0) > 0:
                     production_id = values.get('production_id') or self.default_get(['production_id']).get('production_id')
                     self.env['mrp.production'].browse(production_id)._artwork_gate()
-            clean = self.with_context({k: v for k, v in self.env.context.items()
-                if k not in ('default_state', 'default_qty_produced', 'default_qty_producing')})
-            return super(Workorder, clean).create(vals_list)
+            return super().create(vals_list)
 
     def button_start(self, raise_on_invalid_state=False):
         with self.env.cr.savepoint():
@@ -468,13 +468,12 @@ class StockMove(models.Model):
     def create(self, vals_list):
         with self.env.cr.savepoint():
             for values in vals_list:
-                if values.get('picked') or values.get('state') == 'done':
+                if values.get('picked', self.env.context.get('default_picked')) or values.get('state', self.env.context.get('default_state')) == 'done':
                     relations = dict(self.default_get(['production_id', 'raw_material_production_id']), **values)
                     jobs = self.env['mrp.production'].browse([v for k, v in relations.items()
                         if k in ('production_id', 'raw_material_production_id') and v])
                     jobs._artwork_gate()
-            clean = self.with_context({k: v for k, v in self.env.context.items() if k not in ('default_state', 'default_picked')})
-            return super(StockMove, clean).create(vals_list)
+            return super().create(vals_list)
 
     def _artwork_productions(self):
         return self.raw_material_production_id | self.production_id
@@ -519,10 +518,9 @@ class StockMoveLine(models.Model):
         with self.env.cr.savepoint():
             for values in vals_list:
                 move = self.env['stock.move'].browse(values.get('move_id') or self.default_get(['move_id']).get('move_id'))
-                if values.get('picked') or move.picked or move.state == 'done':
+                if values.get('picked', self.env.context.get('default_picked')) or move.picked or move.state == 'done' or self.env.context.get('default_state') == 'done':
                     move._artwork_productions()._artwork_gate()
-            clean = self.with_context({k: v for k, v in self.env.context.items() if k not in ('default_state', 'default_picked')})
-            return super(StockMoveLine, clean).create(vals_list)
+            return super().create(vals_list)
 
 
 class WorkcenterProductivity(models.Model):
@@ -536,3 +534,12 @@ class WorkcenterProductivity(models.Model):
                 if workorder_id:
                     self.env['mrp.workorder'].browse(workorder_id).production_id._artwork_gate()
             return super().create(vals_list)
+
+    def write(self, values):
+        with self.env.cr.savepoint():
+            if values.get('workorder_id') or values.get('date_start'):
+                jobs = self.workorder_id.production_id
+                if values.get('workorder_id'):
+                    jobs |= self.env['mrp.workorder'].browse(values['workorder_id']).production_id
+                jobs._artwork_gate()
+            return super().write(values)
