@@ -1,6 +1,6 @@
 import logging
 
-from odoo import api, fields, models, SUPERUSER_ID
+from odoo import api, fields, models, sql_db, SUPERUSER_ID
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .artwork import ArtworkProof
@@ -139,7 +139,9 @@ class ArtworkVersion(models.Model):
             ('active', '=', True), ('company_ids', 'in', self.company_id.id),
             ('group_ids', 'in', self.env.ref('gt_artwork_proof_approval.group_manager').id)])
         recipient = ','.join(set((managers | proof.responsible_id).mapped('email')) - {False, ''})
-        with self.env.registry.cursor() as cr:
+        # Use an independent primary connection even when a generic binary
+        # request is dispatched on a read-only cursor/replica.
+        with sql_db.db_connect(self.env.cr.dbname).cursor() as cr:
             env = api.Environment(cr, SUPERUSER_ID, {})
             if recipient:
                 env['mail.mail'].create({'subject': 'Artwork integrity failure',
