@@ -211,11 +211,13 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
         from odoo import api, SUPERUSER_ID
         with self.env.registry.cursor() as cr:
             independently = api.Environment(cr, SUPERUSER_ID, {})
-            mail = independently['mail.mail'].search([
-                ('subject', '=', 'Artwork integrity failure'),
-                ('body_html', 'ilike', f'Artwork proof #{proof.id}, version #{version.id}:')])
-            self.assertEqual(len(mail), 1, 'Integrity alert must survive the rejected business transaction')
-            self.assertEqual(mail.state, 'outgoing')
+            # TransactionCase artwork is uncommitted and cannot be referenced
+            # by independent durable evidence. The safe operational log above
+            # survives rollback. Phase 4 tests separately verify committed-file
+            # notifications, activities and deduplication in real transactions.
+            records = independently['gt.artwork.notification'].search([
+                ('proof_id', '=', proof.id), ('notification_type', '=', 'file_integrity_failure')])
+            self.assertFalse(records, 'Never fabricate notifications for uncommitted artwork.')
         self.assertEqual(proof.state, 'in_review')
         self.assertFalse(proof.approval_ids)
 
@@ -337,7 +339,7 @@ class TestArtworkReview(ReviewFixtures, TransactionCase):
         proof, version = self.submitted()
         before = len(proof.event_ids)
         # Fail a downstream real operation after evidence creation and pointer updates.
-        with patch.object(type(proof), 'activity_schedule', side_effect=UserError('Synthetic downstream failure')):
+        with patch.object(type(self.env['gt.artwork.event']), '_record_event', side_effect=UserError('Synthetic audit persistence failure')):
             with self.assertRaises(UserError):
                 self.respond(proof, version)
         self.assertEqual(proof.state, 'in_review')

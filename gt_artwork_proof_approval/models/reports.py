@@ -103,7 +103,7 @@ class Proof(models.Model):
 
     def _compute_notification_count(self):
         for proof in self:
-            proof.notification_count = self.env['gt.artwork.notification'].search_count([('proof_id', '=', proof.id)])
+            proof.notification_count = self.env['gt.artwork.notification'].search_count([('proof_id', '=', proof.id)]) if proof.id else 0
 
     def action_notifications(self):
         self.ensure_one()

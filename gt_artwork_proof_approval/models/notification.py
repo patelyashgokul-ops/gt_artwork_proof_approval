@@ -197,7 +197,9 @@ class Notification(models.Model):
             try:
                 with self.env.cr.savepoint():
                     item = proof.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
-                        'mail.mail_activity_data_todo', user_id=user.id, summary=record.name,
+                        'mail.mail_activity_data_todo', user_id=user.id,
+                        summary={'artwork_approved': 'Artwork approved',
+                                 'correction_requested': 'Artwork corrections requested'}.get(kind, record.name),
                         note=Markup('<p>{} / {} / {}</p><p>Deadline: {}</p><p>{}</p><a href="{}">Open artwork</a>').format(
                             proof.name, proof.partner_id.name, version.name, proof.review_deadline,
                             record.message_snapshot, record._review_url()))

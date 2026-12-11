@@ -187,6 +187,19 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         self.assertEqual(records.state, 'failed')
         self.assertFalse(proof.release_id)
 
+    def test_activity_failure_preserves_decision_and_is_visible(self):
+        from unittest.mock import patch
+        _, proof, version = self.linked(approved=False)
+        with patch.object(type(proof), 'activity_schedule', side_effect=UserError('Synthetic follow-up failure')):
+            decision = self.decision(proof, version)
+        self.assertEqual(decision.decision, 'approved')
+        self.assertEqual(proof.state, 'approved')
+        notification = self.env['gt.artwork.notification'].sudo().search([
+            ('proof_id', '=', proof.id), ('notification_type', '=', 'artwork_approved')])
+        self.assertTrue(notification.activity_failure_reason)
+        self.assertEqual(notification.state, 'queued')
+        self.assertFalse(notification.activity_id)
+
 
 @tagged('post_install', '-at_install')
 class TestArtworkReportHttp(ReportHelpers, HttpCase):
