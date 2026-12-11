@@ -92,7 +92,6 @@ class TestProductionConcurrency(TransactionCase):
                 except SerializationFailure:
                     collided = True
                     cr.rollback()
-                    cr.reset()
                 except UserError:
                     cr.rollback()
                     return 'rejected', collided

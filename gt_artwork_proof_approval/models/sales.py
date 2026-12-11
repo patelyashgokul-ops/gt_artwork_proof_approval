@@ -233,6 +233,8 @@ class SalesProof(models.Model):
                     if line.gt_artwork_proof_id:
                         raise UserError('This sales line already has an effective artwork proof.')
                     super(SaleLine, line).write({'gt_artwork_proof_id': proof.id})
+                    if line.gt_artwork_required:
+                        self.env['gt.artwork.event']._record_event(proof, 'sales_artwork_required', 'Sales demand requires approved and released artwork.')
                     self.env['gt.artwork.event']._record_event(proof, 'sales_artwork_linked', 'Effective sales artwork associated.')
             return proofs
 

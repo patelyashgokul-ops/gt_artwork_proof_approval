@@ -56,4 +56,5 @@ class ArtworkEvent(models.Model):
             'sale_order_id': proof.sale_order_id.id, 'sale_order_line_id': proof.sale_order_line_id.id,
             'release_id': proof.release_id.id, 'production_id': production.id if production else False,
             'workorder_id': workorder.id if workorder else False,
+            'decision_id': proof.release_id.approval_id.id,
         })
