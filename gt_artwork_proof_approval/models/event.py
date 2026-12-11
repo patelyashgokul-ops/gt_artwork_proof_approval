@@ -15,13 +15,21 @@ class ArtworkEvent(models.Model):
         'proof_created', 'version_uploaded', 'draft_updated', 'version_submitted', 'proof_cancelled',
         'reviewer_added', 'reviewer_removed', 'review_requested', 'invitation_queued', 'invitation_resent',
         'customer_comment_added', 'changes_requested', 'artwork_approved', 'revision_requested',
-        'approval_cycle_opened', 'file_integrity_failure')], required=True)
+        'approval_cycle_opened', 'file_integrity_failure', 'sales_artwork_required', 'sales_artwork_linked',
+        'release_created', 'release_revoked', 'manufacturing_artwork_bound', 'manufacturing_artwork_rebound',
+        'manufacturing_gate_blocked', 'production_hold_created', 'production_hold_resolved',
+        'revision_impact_reviewed', 'released_artwork_downloaded', 'manufacturing_integrity_failure')], required=True)
     event_datetime = fields.Datetime(required=True)
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     description = fields.Char(required=True)
     previous_state = fields.Char()
     new_state = fields.Char()
     decision_id = fields.Many2one('gt.artwork.approval', ondelete='restrict', check_company=True)
+    sale_order_id = fields.Many2one('sale.order', ondelete='restrict', check_company=True)
+    sale_order_line_id = fields.Many2one('sale.order.line', ondelete='restrict', check_company=True)
+    production_id = fields.Many2one('mrp.production', ondelete='restrict', check_company=True)
+    workorder_id = fields.Many2one('mrp.workorder', ondelete='restrict', check_company=True)
+    release_id = fields.Many2one('gt.artwork.release', ondelete='restrict', check_company=True)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -34,7 +42,7 @@ class ArtworkEvent(models.Model):
         raise AccessError('Audit history cannot be deleted.')
 
     @api.model
-    def _record_event(self, proof, event_type, description, version=None, previous=None, new=None):
+    def _record_event(self, proof, event_type, description, version=None, previous=None, new=None, production=None, workorder=None):
         proof.ensure_one()
         proof.check_access('read')
         if version and version.proof_id != proof:
@@ -45,4 +53,7 @@ class ArtworkEvent(models.Model):
             'company_id': proof.company_id.id, 'event_type': event_type,
             'event_datetime': fields.Datetime.now(), 'user_id': self.env.uid,
             'description': description, 'previous_state': previous, 'new_state': new,
+            'sale_order_id': proof.sale_order_id.id, 'sale_order_line_id': proof.sale_order_line_id.id,
+            'release_id': proof.release_id.id, 'production_id': production.id if production else False,
+            'workorder_id': workorder.id if workorder else False,
         })

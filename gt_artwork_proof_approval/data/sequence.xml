@@ -4,4 +4,9 @@
         <field name="prefix">ART/%(year)s/</field><field name="padding">5</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="sequence_release" model="ir.sequence">
+        <field name="name">Artwork Production Release</field><field name="code">gt.artwork.release</field>
+        <field name="prefix">REL/%(year)s/</field><field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>

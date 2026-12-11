@@ -13,11 +13,18 @@ class RevisionWizard(models.TransientModel):
     file_name = fields.Char(required=True)
     file_data = fields.Binary(required=True, attachment=False)
     revision_notes = fields.Text(required=True)
+    impact_summary = fields.Text(compute='_compute_impact')
+    impact_confirmed = fields.Boolean(string='I reviewed the manufacturing impact and confirm this revision')
+
+    def _compute_impact(self):
+        for wizard in self:
+            jobs = self.env['mrp.production'].sudo().search([('gt_artwork_proof_id', '=', wizard.proof_id.id)])
+            wizard.impact_summary = '\n'.join(f'{p.name}: {p.state}; produced {p.qty_produced}; started {bool(p._artwork_started())}' for p in jobs) or 'No associated manufacturing orders.'
 
     def action_reopen(self):
         self.ensure_one()
         self.check_access('read')
-        self.proof_id._request_revision(self.reason, self.file_name, self.file_data, self.revision_notes)
+        self.proof_id._request_revision(self.reason, self.file_name, self.file_data, self.revision_notes, confirmed=self.impact_confirmed)
         self.unlink()
         return {'type': 'ir.actions.act_window_close'}
 
