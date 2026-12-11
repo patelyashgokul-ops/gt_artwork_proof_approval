@@ -153,6 +153,10 @@ Odoo orders. Artwork MO merges are blocked. Multi-level, subcontracting, mixed
 demand and custom procurement routes are not certified by this addon; ambiguous
 or incompatible source/product associations block artwork execution.
 
+Manually supplying a sales-line relationship is not download authority. Normal
+manufacturing users must obtain manager association; trusted procurement retains
+its captured exact sales demand, and a changed demand invalidates readiness.
+
 The gate covers MO start/completion, work order start/finish, physical ORM
 state/quantity writes, work-center productivity creation and manufacturing stock
 picked/completed operations. Reservations with unpicked quantities remain normal.

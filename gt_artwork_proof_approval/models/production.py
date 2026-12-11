@@ -67,6 +67,8 @@ class Production(models.Model):
     gt_artwork_required = fields.Boolean(string='Artwork Required', readonly=True, copy=False)
     gt_artwork_requirement_locked = fields.Boolean(readonly=True, copy=False)
     gt_artwork_partner_id = fields.Many2one('res.partner', string='Intended Artwork Customer', readonly=True, copy=False, ondelete='restrict')
+    gt_artwork_source_verified = fields.Boolean(readonly=True, copy=False)
+    gt_artwork_source_line_id = fields.Many2one('sale.order.line', readonly=True, copy=False, ondelete='restrict', check_company=True)
     gt_artwork_proof_id = fields.Many2one('gt.artwork.proof', string='Artwork Proof', readonly=True, copy=False, ondelete='restrict', check_company=True)
     gt_artwork_binding_id = fields.Many2one('gt.artwork.production.binding', readonly=True, copy=False, ondelete='restrict', check_company=True)
     gt_artwork_binding_ids = fields.One2many('gt.artwork.production.binding', 'production_id', readonly=True)
@@ -144,6 +146,8 @@ class Production(models.Model):
             if len(sources) == 1 and not job.gt_artwork_binding_id:
                 values.update(gt_artwork_proof_id=sources.gt_artwork_proof_id.id,
                               gt_artwork_partner_id=sources.order_id.partner_id.id)
+                if job.gt_artwork_source_verified and not job.gt_artwork_source_line_id:
+                    values['gt_artwork_source_line_id'] = sources.id
             super(Production, job.sudo()).write(values)
 
     def _artwork_open_holds(self):
@@ -166,6 +170,8 @@ class Production(models.Model):
             integrity=integrity, historical=historical)
         if required and len(sources) > 1:
             result.update(ready=False, code='source_ambiguous', explanation='Multiple sales demands require standard Odoo order separation before artwork production.')
+        if required and sources and (not job.gt_artwork_source_verified or sources != job.gt_artwork_source_line_id):
+            result.update(ready=False, code='source_ambiguous', explanation='Sales demand was manually selected or changed. An Artwork Manager must verify and bind the exact customer artwork.')
         if required and len(sources) == 1 and sources.company_id != job.company_id:
             result.update(ready=False, code='company_mismatch', explanation='Manufacturing and originating sales demand belong to different companies.')
         if required and len(sources) == 1 and sources.product_id != job.product_id:
@@ -230,6 +236,12 @@ class Production(models.Model):
             values['gt_artwork_requirement_locked'] = True
             values.update(gt_artwork_partner_id=False, gt_artwork_proof_id=False,
                           gt_artwork_binding_id=False, gt_artwork_started_at=False)
+            # Standard sale_mrp procurement creates MOs as the trusted server
+            # user. A manually supplied sale_line_id is not itself authority to
+            # retrieve another customer's artwork. Normal users need manager
+            # association; caller context cannot create this provenance marker.
+            values['gt_artwork_source_verified'] = bool(self.env.su or self.env.user.has_group('gt_artwork_proof_approval.group_manager'))
+            values['gt_artwork_source_line_id'] = line.id if values['gt_artwork_source_verified'] else False
             prepared.append(values)
         with self.env.cr.savepoint():
             from .sales import SaleLine
@@ -320,7 +332,8 @@ class Production(models.Model):
             if self.gt_artwork_binding_id.release_id == result['release']:
                 return self.gt_artwork_binding_id
             super(Production, self.sudo()).write({'gt_artwork_required': True, 'gt_artwork_partner_id': partner.id,
-                                                'gt_artwork_proof_id': proof.id})
+                                                'gt_artwork_proof_id': proof.id,
+                                                'gt_artwork_source_verified': True, 'gt_artwork_source_line_id': sources.id})
             return self._artwork_bind(result, reason)
 
     def _artwork_place_hold(self, reason, actor=None):

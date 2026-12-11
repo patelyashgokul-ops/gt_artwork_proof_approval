@@ -784,3 +784,17 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         with self.assertRaises(UserError):
             self.as_role('mrp.workorder').with_context(default_production_id=job.id,
                 default_state='progress').create({'name': 'Forged active operation'})
+
+    def test_manual_sale_line_is_not_download_authority(self):
+        order, proof, version = self.linked(released=True)
+        job = self.as_role('mrp.production', 'production').with_context(default_gt_artwork_source_verified=True).create({
+            'product_id': self.product.id, 'product_qty': 1, 'bom_id': self.bom.id, 'sale_line_id': order.order_line.id})
+        job.action_confirm()
+        self.assertFalse(job.gt_artwork_source_verified)
+        with self.assertRaises(UserError):
+            job.action_start()
+        with self.assertRaises(AccessError):
+            job._artwork_download()
+        job.with_user(self.users['manager'])._artwork_associate(proof, self.customer_a, 'Manager verified manually selected sales demand')
+        job.action_start()
+        self.assertEqual(job._artwork_download().id, version.id)
