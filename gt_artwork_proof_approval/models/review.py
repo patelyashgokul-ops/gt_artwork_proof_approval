@@ -49,7 +49,7 @@ class ArtworkReview(models.Model):
             proof.invitation_status = '\n'.join(
                 f'{mail.email_to}: {labels.get(mail.state, mail.state)}' +
                 (f' — {mail.failure_reason}' if mail.state == 'exception' and mail.failure_reason else '')
-                for mail in proof.invitation_mail_ids.sudo())
+                for mail in proof.sudo().invitation_mail_ids)
 
     @api.depends('approval_ids', 'comment_ids')
     def _compute_review_counts(self):
@@ -200,7 +200,7 @@ class ArtworkReview(models.Model):
             mails |= self.env['mail.mail'].with_context({}).sudo().create({'subject': f'Artwork review: {self.name}',
                 'body_html': body, 'email_to': partner.email, 'email_from': self.company_id.partner_id.email_formatted
                     or self.env.user.email_formatted, 'auto_delete': False})
-        super(ArtworkProof, self).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})
+        super(ArtworkProof, self.sudo()).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})
         self.env['gt.artwork.event']._record_event(self, 'invitation_resent' if resend else 'invitation_queued',
             'Review email queued. Delivery is not confirmed.', self.current_version_id)
         return True
