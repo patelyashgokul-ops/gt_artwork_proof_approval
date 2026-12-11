@@ -1,4 +1,5 @@
 <odoo>
+  <record id="menu_artwork_root" model="ir.ui.menu"><field name="group_ids" eval="[(4, ref('group_production'))]"/></record>
   <record id="production_release_print_button" model="ir.ui.view">
     <field name="name">mrp.production.artwork.release.report</field><field name="model">mrp.production</field>
     <field name="inherit_id" ref="production_artwork_form"/>

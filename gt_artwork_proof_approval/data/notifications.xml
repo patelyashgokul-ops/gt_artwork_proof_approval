@@ -1,9 +1,11 @@
-<odoo><data noupdate="1">
+<?xml version='1.0' encoding='UTF-8'?>
+<odoo>
+  <data noupdate="1">
 <record id="mail_review_invitation" model="mail.template">
       <field name="name">Artwork: Review Invitation</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Review Invitation: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -25,7 +27,7 @@
       <field name="name">Artwork: Review Reminder</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Review Reminder: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -47,7 +49,7 @@
       <field name="name">Artwork: Overdue Reminder</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Overdue Reminder: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -69,7 +71,7 @@
       <field name="name">Artwork: Manager Escalation</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Manager Escalation: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -93,7 +95,7 @@
       <field name="name">Artwork: Correction Requested</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Correction Requested: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -117,7 +119,7 @@
       <field name="name">Artwork: Artwork Approved</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Artwork Approved: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -141,7 +143,7 @@
       <field name="name">Artwork: Production Released</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Production Released: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -165,7 +167,7 @@
       <field name="name">Artwork: Revision Requested</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Revision Requested: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -189,7 +191,7 @@
       <field name="name">Artwork: Production Hold</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Production Hold: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -213,7 +215,7 @@
       <field name="name">Artwork: Hold Resolved</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">Hold Resolved: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -237,7 +239,7 @@
       <field name="name">Artwork: File Integrity Failure</field>
       <field name="model_id" ref="model_gt_artwork_notification"/>
       <field name="subject">File Integrity Failure: {{ object.proof_id.name }}</field>
-      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_from">{{ object._sender_email() }}</field>
       <field name="email_to">{{ object.recipient_email_snapshot }}</field>
       <field name="lang">{{ object.recipient_partner_id.lang }}</field>
       <field name="auto_delete" eval="False"/>
@@ -262,4 +264,5 @@
   <field name="model_id" ref="model_gt_artwork_notification"/><field name="state">code</field>
   <field name="code">model._cron_process()</field><field name="interval_number">1</field>
   <field name="interval_type">hours</field><field name="active" eval="True"/>
-</record></data></odoo>
+</record></data>
+</odoo>

@@ -385,6 +385,12 @@ class Notification(models.Model):
             return base + f'/odoo/mrp.production/{self.production_id.id}'
         return base + f'/odoo/gt.artwork.proof/{self.proof_id.id}'
 
+    def _sender_email(self):
+        self.ensure_one()
+        company = self.company_id.sudo()
+        return (company.partner_id.email_formatted or company.alias_domain_id.default_from_email
+                or self.env['ir.mail_server'].sudo()._get_default_from_address())
+
 
 class Attempt(models.Model):
     _name = 'gt.artwork.notification.attempt'
