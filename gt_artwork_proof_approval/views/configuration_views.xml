@@ -1,0 +1,18 @@
+<odoo>
+    <record id="view_artwork_company_config" model="ir.ui.view">
+        <field name="name">res.company.artwork.configuration</field><field name="model">res.company</field>
+        <field name="arch" type="xml">
+            <form string="Artwork Configuration" create="false" delete="false" duplicate="false">
+                <sheet><group><field name="name" readonly="1"/>
+                    <field name="artwork_max_file_mb" string="Maximum artwork file size (MB)"/>
+                    <field name="artwork_turnaround_days" string="Default approval turnaround (days)"/>
+                </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_artwork_config" model="ir.actions.act_window">
+        <field name="name">Artwork Configuration</field><field name="res_model">res.company</field>
+        <field name="view_mode">form</field><field name="view_id" ref="view_artwork_company_config"/>
+        <field name="domain">[('id', 'in', allowed_company_ids)]</field>
+    </record>
+</odoo>

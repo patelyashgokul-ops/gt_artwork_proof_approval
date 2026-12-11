@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+proof_user,Artwork User requests,model_gt_artwork_proof,group_user,1,1,1,0
+proof_designer,Designer assigned requests,model_gt_artwork_proof,group_designer,1,0,0,0
+proof_manager,Manager requests,model_gt_artwork_proof,group_manager,1,1,1,0
+version_user,User version history,model_gt_artwork_version,group_user,1,0,0,0
+version_designer,Designer versions,model_gt_artwork_version,group_designer,1,1,1,1
+version_manager,Manager versions,model_gt_artwork_version,group_manager,1,1,1,1
+event_user,User events,model_gt_artwork_event,group_user,1,0,0,0
+event_designer,Designer events,model_gt_artwork_event,group_designer,1,0,0,0
+event_manager,Manager events,model_gt_artwork_event,group_manager,1,0,0,0
+upload_designer,Designer upload,model_gt_artwork_upload_wizard,group_designer,1,1,1,1
+upload_manager,Manager upload,model_gt_artwork_upload_wizard,group_manager,1,1,1,1
+configuration_manager,Manager artwork configuration,model_gt_artwork_configuration_wizard,group_manager,1,1,1,1

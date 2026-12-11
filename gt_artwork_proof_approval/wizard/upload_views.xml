@@ -1,0 +1,15 @@
+<odoo>
+    <record id="view_upload_form" model="ir.ui.view">
+        <field name="name">gt.artwork.upload.wizard.form</field><field name="model">gt.artwork.upload.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Upload Artwork Version">
+                <group><field name="proof_id"/><field name="file_name"/>
+                    <field name="file_data" filename="file_name"/><field name="revision_notes"/>
+                </group>
+                <p>PDF, PNG or JPEG only. Revision notes are required after V001. An existing draft must be edited or explicitly deleted first.</p>
+                <footer><button name="action_upload" type="object" string="Upload Draft Version" class="oe_highlight"/>
+                    <button string="Cancel" special="cancel"/></footer>
+            </form>
+        </field>
+    </record>
+</odoo>

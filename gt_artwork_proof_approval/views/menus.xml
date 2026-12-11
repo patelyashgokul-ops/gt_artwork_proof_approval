@@ -1,0 +1,6 @@
+<odoo>
+    <menuitem id="menu_artwork_root" name="Artwork Approval" sequence="40" groups="group_user,group_designer,group_manager"/>
+    <menuitem id="menu_proofs" name="Artwork Proofs" parent="menu_artwork_root" action="action_proofs" sequence="10"/>
+    <menuitem id="menu_my_artwork" name="My Artwork" parent="menu_artwork_root" action="action_my_artwork" sequence="20"/>
+    <menuitem id="menu_configuration" name="Configuration" parent="menu_artwork_root" action="action_artwork_config" sequence="90" groups="group_manager"/>
+</odoo>

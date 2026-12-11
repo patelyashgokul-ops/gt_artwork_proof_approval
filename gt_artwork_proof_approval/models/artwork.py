@@ -199,7 +199,8 @@ class ArtworkProof(models.Model):
             self._check_company()
             self._check_relations()
             version._verify_integrity()
-            super(type(version), version).write({
+            from .version import ArtworkVersion
+            super(ArtworkVersion, version).write({
                 'state': 'submitted', 'submitted_by': self.env.uid,
                 'submitted_at': fields.Datetime.now(),
             })
