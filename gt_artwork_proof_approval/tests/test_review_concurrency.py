@@ -17,7 +17,7 @@ from .common import MODULE, samples
 
 @tagged('post_install', '-at_install')
 class TestReviewConcurrency(TransactionCase):
-    def race(self, operations):
+    def race(self, operations, initially_approved=False):
         registry = self.env.registry
         suffix = uuid.uuid4().hex[:10]
         with registry.cursor() as cr:
@@ -40,6 +40,9 @@ class TestReviewConcurrency(TransactionCase):
             proof.action_submit()
             uids = [u.id for u in users]
             proof_id, version_id, company_id = proof.id, version.id, company.id
+            if initially_approved:
+                env['gt.artwork.proof'].with_user(users[1])._customer_response(
+                    proof_id, version_id, 1, 'approved', confirmed=True)
             cr.commit()
         barrier = threading.Barrier(2)
         cursors = [registry.cursor(), registry.cursor()]
@@ -50,7 +53,7 @@ class TestReviewConcurrency(TransactionCase):
         def worker(index):
             cr = cursors[index]
             operation = operations[index]
-            uid = uids[0] if operation in ('revoke', 'revision') else uids[index + 1]
+            uid = uids[0] if operation in ('revoke', 'revision', 'reopen') else uids[index + 1]
             collided = False
             for attempt in range(4):
                 env = api.Environment(cr, uid, {'allowed_company_ids': [company_id]})
@@ -67,6 +70,9 @@ class TestReviewConcurrency(TransactionCase):
                     elif operation == 'revision':
                         env['gt.artwork.version'].create({'proof_id': proof_id, 'file_name': 'new.pdf',
                             'file_data': BinaryBytes(samples()['pdf']), 'revision_notes': 'Competing revision'})
+                    elif operation == 'reopen':
+                        proof._request_revision('New customer requirements', 'reopened.pdf',
+                            BinaryBytes(samples()['pdf']), 'New requested artwork revision')
                     else:
                         env['gt.artwork.proof']._customer_response(proof_id, version_id, 1, operation,
                             confirmed=True, text='Correct the logo' if operation == 'changes_requested' else '')
@@ -90,6 +96,15 @@ class TestReviewConcurrency(TransactionCase):
             proof = env['gt.artwork.proof'].browse(proof_id)
             decisions = proof.approval_ids
             self.assertLessEqual(len(decisions), 1)
+            if initially_approved:
+                self.assertEqual(proof.state, 'draft')
+                self.assertEqual(proof.approval_cycle, 2)
+                self.assertFalse(proof.approved_version_id)
+                self.assertEqual(len(decisions), 1)
+                self.assertEqual(proof.last_approved_version_id.id, version_id)
+                self.assertEqual(proof.last_approved_version_id.state, 'approved')
+                self.assertEqual(proof.current_version_id.state, 'draft')
+                return
             if operations[0] == 'revoke':
                 self.assertFalse(decisions)
                 self.assertEqual(proof.state, 'in_review')
@@ -126,3 +141,9 @@ class TestReviewConcurrency(TransactionCase):
     @mute_logger('odoo.sql_db')
     def test_revision_during_approval(self):
         self.race(['revision', 'approved'])
+
+    @mute_logger('odoo.sql_db')
+    def test_reopen_during_stale_approval_retry(self):
+        # The duplicate is made by the original approving person; either its
+        # idempotent read completes before reopening or its stale retry fails.
+        self.race(['approved', 'reopen'], initially_approved=True)

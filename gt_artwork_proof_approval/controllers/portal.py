@@ -89,9 +89,7 @@ class ArtworkPortal(CustomerPortal):
         except ValidationError:
             return request.make_response('Artwork integrity verification failed. The artwork manager has been alerted.',
                 status=409, headers=[('Content-Type', 'text/plain; charset=utf-8'), ('Cache-Control', 'private, no-store')])
-        disposition = content_disposition(version.file_name)
-        if not download:
-            disposition = disposition.replace('attachment;', 'inline;', 1)
+        disposition = content_disposition(version.file_name, 'attachment' if download else 'inline')
         return request.make_response(version.file_data.content, headers=[
             ('Content-Type', version.file_mimetype), ('Content-Disposition', disposition),
             ('X-Content-Type-Options', 'nosniff'), ('Cache-Control', 'private, no-store'),

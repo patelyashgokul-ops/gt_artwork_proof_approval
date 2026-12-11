@@ -29,7 +29,13 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
         hidden = self.proof(artwork_title='PrivateOtherTitle', reviewer_partner_ids=[(6, 0, [self.sibling.partner_id.id])])
         self.upload(hidden)
         hidden.action_submit()
-        self.login_reviewer()
+        self.authenticate(None, None)
+        login = self.url_open('/web/login')
+        token = html.fromstring(login.content).xpath('//input[@name="csrf_token"]/@value')[0]
+        response = self.url_open('/web/login', data={'csrf_token': token,
+            'login': self.users['portal'].login, 'password': self.users['portal'].login,
+            'redirect': '/my/artwork'}, allow_redirects=False)
+        self.assertIn(response.status_code, (302, 303))
         page = self.url_open('/my/artwork')
         self.assertEqual(page.status_code, 200)
         self.assertIn(proof.name, page.text)
@@ -52,6 +58,8 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
         self.login_reviewer(self.sibling)
         self.assertEqual(self.url_open(f'/my/artwork/{proof.id}').status_code, 404)
         self.assertNotIn(proof.name, self.url_open('/my/artwork').text)
+        proof.write({'reviewer_partner_ids': [(4, self.sibling.partner_id.id)]})
+        self.detail(proof)
 
     def test_p2_t05_revoked_reviewer(self):
         proof, version = self.submitted()
@@ -186,9 +194,11 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
     def test_p2_t27_unauthorized_correction(self):
         proof, version = self.submitted()
         self.login_reviewer(self.sibling)
+        page = self.url_open('/my/artwork')
+        token = html.fromstring(page.content).xpath('//input[@name="csrf_token"]/@value')[0]
         response = self.url_open(f'/my/artwork/{proof.id}/request-changes', data={
-            'csrf_token': self.csrf_token(), 'version_id': version.id, 'cycle': 1, 'comment_text': 'Unauthorized'})
-        self.assertIn(response.status_code, (400, 404))
+            'csrf_token': token, 'version_id': version.id, 'cycle': 1, 'comment_text': 'Unauthorized'})
+        self.assertEqual(response.status_code, 404)
         self.assertEqual(proof.state, 'in_review')
 
     def test_p2_t50_csrf(self):

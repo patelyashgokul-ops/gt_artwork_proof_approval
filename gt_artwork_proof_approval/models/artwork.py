@@ -184,13 +184,13 @@ class ArtworkProof(models.Model):
     def _transition(self, target, extra=None):
         self.ensure_one()
         if target not in TRANSITIONS.get(self.state, set()):
-            raise UserError('This artwork transition is not available in Phase 1.')
+            raise UserError('This artwork transition is not available.')
         super(ArtworkProof, self).write(dict(extra or {}, state=target))
 
     def action_submit(self):
         self.ensure_one()
         if not self._is_manager():
-            raise AccessError('Only Artwork Managers can submit for internal review.')
+            raise AccessError('Only Artwork Managers can send artwork for review.')
         with self.env.cr.savepoint():
             self._lock()
             self.check_access('write')

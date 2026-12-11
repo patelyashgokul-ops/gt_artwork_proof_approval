@@ -57,6 +57,7 @@ class ArtworkReview(models.Model):
             proof.approval_count = len(proof.approval_ids)
             proof.comment_count = len(proof.comment_ids)
 
+    @api.constrains('reviewer_partner_ids', 'partner_id', 'company_id')
     def _check_reviewers(self):
         for proof in self:
             for partner in proof.reviewer_partner_ids.sudo():

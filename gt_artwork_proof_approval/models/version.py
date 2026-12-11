@@ -68,7 +68,7 @@ class ArtworkVersion(models.Model):
                 proof._check_upload_authority()
                 proof._lock()
                 if proof.state not in ('draft', 'in_review', 'changes_requested'):
-                    raise UserError('This artwork cannot receive new versions in Phase 1.')
+                    raise UserError('This artwork cannot receive uploads in its current state. Use Request New Revision for approved artwork.')
                 if self.search_count([('proof_id', '=', proof.id), ('state', '=', 'draft')]):
                     raise UserError('Edit or explicitly delete the existing draft before uploading another.')
                 number = proof.version_counter + 1
