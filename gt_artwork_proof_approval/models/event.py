@@ -1,0 +1,44 @@
+from odoo import api, fields, models
+from odoo.exceptions import AccessError
+
+
+class ArtworkEvent(models.Model):
+    _name = 'gt.artwork.event'
+    _description = 'Artwork Historical Event'
+    _order = 'event_datetime desc, id desc'
+    _check_company_auto = True
+
+    proof_id = fields.Many2one('gt.artwork.proof', required=True, ondelete='restrict', check_company=True)
+    version_id = fields.Many2one('gt.artwork.version', ondelete='restrict', check_company=True)
+    company_id = fields.Many2one('res.company', required=True, index=True)
+    event_type = fields.Selection([(x, x.replace('_', ' ').title()) for x in (
+        'proof_created', 'version_uploaded', 'draft_updated', 'version_submitted', 'proof_cancelled')], required=True)
+    event_datetime = fields.Datetime(required=True)
+    user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
+    description = fields.Char(required=True)
+    previous_state = fields.Char()
+    new_state = fields.Char()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        raise AccessError('Audit events can only be recorded by artwork operations.')
+
+    def write(self, vals):
+        raise AccessError('Audit history is immutable.')
+
+    def unlink(self):
+        raise AccessError('Audit history cannot be deleted.')
+
+    @api.model
+    def _record_event(self, proof, event_type, description, version=None, previous=None, new=None):
+        proof.ensure_one()
+        proof.check_access('read')
+        if version and version.proof_id != proof:
+            raise AccessError('Audit version does not belong to proof.')
+        # Private, server-only entry point. No context switch or public bypass flag.
+        return super(ArtworkEvent, self.sudo()).create({
+            'proof_id': proof.id, 'version_id': version.id if version else False,
+            'company_id': proof.company_id.id, 'event_type': event_type,
+            'event_datetime': fields.Datetime.now(), 'user_id': self.env.uid,
+            'description': description, 'previous_state': previous, 'new_state': new,
+        })
