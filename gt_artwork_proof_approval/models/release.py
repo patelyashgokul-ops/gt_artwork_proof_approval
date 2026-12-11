@@ -210,6 +210,7 @@ class ProofRelease(models.Model):
         self.ensure_one()
         return {'type': 'ir.actions.act_window', 'name': 'Artwork Control', 'res_model': 'gt.artwork.operation.wizard',
                 'view_mode': 'form', 'target': 'new', 'context': {'default_operation': operation,
+                'default_company_id': self.company_id.id,
                 'default_proof_id' if self._name == 'gt.artwork.proof' else 'default_production_id': self.id}}
 
     def _release(self, note):
