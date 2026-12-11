@@ -5,3 +5,6 @@ from . import event
 from . import binary
 from . import decision
 from . import review
+from . import release
+from . import sales
+from . import production

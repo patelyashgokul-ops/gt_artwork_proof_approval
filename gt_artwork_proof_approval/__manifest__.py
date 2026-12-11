@@ -1,6 +1,6 @@
 {
     'name': 'Artwork Proof Approval',
-    'version': '20.0.2.0.0',
+    'version': '20.0.3.0.0',
     'summary': 'Private artwork files, immutable submissions and version history',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
@@ -9,7 +9,7 @@
     'license': 'OPL-1',
     'price': 149.0,
     'currency': 'USD',
-    'depends': ['mail', 'sale_management', 'portal'],
+    'depends': ['mail', 'sale_management', 'portal', 'sale_mrp'],
     'external_dependencies': {'python': ['Pillow', 'pypdf']},
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
@@ -17,6 +17,7 @@
         'views/artwork_views.xml', 'views/configuration_views.xml',
         'wizard/upload_views.xml', 'views/menus.xml',
         'views/review_views.xml', 'views/portal_templates.xml',
+        'security/production_rules.xml', 'views/integration_views.xml',
     ],
     'application': True,
     'installable': True,
