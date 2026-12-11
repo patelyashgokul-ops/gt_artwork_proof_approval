@@ -1,0 +1,298 @@
+"""Customer review operations. Private helpers cannot be invoked through RPC."""
+from datetime import timedelta
+
+from markupsafe import Markup, escape
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+from .artwork import ArtworkProof, PROTECTED
+from .version import ArtworkVersion
+
+STATEMENT = ('I confirm that I have reviewed this artwork version and approve the displayed '
+             'file for the agreed printing or packaging requirements.')
+PROTECTED.update({'review_requested_at', 'review_requested_by', 'last_customer_response_at',
+                  'approval_cycle', 'approval_ids', 'comment_ids', 'approval_count', 'comment_count',
+                  'last_approved_version_id', 'invitation_mail_ids', 'last_invitation_at'})
+
+
+def text_value(value, required=True):
+    if not isinstance(value, str) or len(value) > 10000 or (required and not value.strip()):
+        raise ValidationError('Enter plain text between 1 and 10,000 characters.')
+    return value.strip()
+
+
+class ArtworkReview(models.Model):
+    _inherit = 'gt.artwork.proof'
+
+    reviewer_partner_ids = fields.Many2many('res.partner', 'gt_artwork_reviewer_rel', 'proof_id', 'partner_id',
+                                           string='Authorized Reviewers', copy=False)
+    review_requested_at = fields.Datetime(readonly=True, copy=False)
+    review_requested_by = fields.Many2one('res.users', readonly=True, copy=False, ondelete='restrict')
+    review_deadline = fields.Date(default=lambda s: fields.Date.context_today(s) + timedelta(days=3))
+    last_customer_response_at = fields.Datetime(readonly=True, copy=False)
+    approval_cycle = fields.Integer(default=0, readonly=True, copy=False)
+    approval_ids = fields.One2many('gt.artwork.approval', 'proof_id', readonly=True)
+    comment_ids = fields.One2many('gt.artwork.comment', 'proof_id', readonly=True)
+    approval_count = fields.Integer(compute='_compute_review_counts')
+    comment_count = fields.Integer(compute='_compute_review_counts')
+    last_approved_version_id = fields.Many2one('gt.artwork.version', readonly=True, copy=False, ondelete='restrict', check_company=True)
+    invitation_mail_ids = fields.Many2many('mail.mail', 'gt_artwork_invitation_rel', 'proof_id', 'mail_id', readonly=True, copy=False,
+                                          groups='gt_artwork_proof_approval.group_manager')
+    last_invitation_at = fields.Datetime(readonly=True, copy=False)
+
+    @api.depends('approval_ids', 'comment_ids')
+    def _compute_review_counts(self):
+        for proof in self:
+            proof.approval_count = len(proof.approval_ids)
+            proof.comment_count = len(proof.comment_ids)
+
+    def _check_reviewers(self):
+        for proof in self:
+            for partner in proof.reviewer_partner_ids.sudo():
+                if (not partner.active or partner.commercial_partner_id != proof.partner_id.sudo().commercial_partner_id
+                        or (partner.company_id and partner.company_id != proof.company_id)
+                        or not self.env['res.users'].sudo().search_count([
+                            ('partner_id', '=', partner.id), ('active', '=', True), ('share', '=', True),
+                            ('company_ids', 'in', proof.company_id.id),
+                            ('group_ids', 'in', self.env.ref('base.group_portal').id)])):
+                    raise ValidationError('Reviewers must be active portal contacts of this customer and artwork company.')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any('reviewer_partner_ids' in v for v in vals_list) and not self._is_manager():
+            raise AccessError('Only an Artwork Manager may authorize reviewers.')
+        with self.env.cr.savepoint():
+            proofs = super().create(vals_list)
+            for proof in proofs:
+                if not proof.reviewer_partner_ids and self._is_manager():
+                    users = self.env['res.users'].sudo().search([
+                        ('partner_id', '=', proof.partner_id.id), ('share', '=', True), ('active', '=', True),
+                        ('company_ids', 'in', proof.company_id.id),
+                        ('group_ids', 'in', self.env.ref('base.group_portal').id)])
+                    if users:
+                        super(ArtworkProof, proof).write({'reviewer_partner_ids': [(6, 0, [proof.partner_id.id])]})
+                proof._check_reviewers()
+                for partner in proof.reviewer_partner_ids:
+                    self.env['gt.artwork.event']._record_event(proof, 'reviewer_added', f'Reviewer authorized: {partner.name} ({partner.id}).')
+            return proofs
+
+    def write(self, vals):
+        if 'reviewer_partner_ids' not in vals:
+            return super().write(vals)
+        if not self._is_manager():
+            raise AccessError('Only an Artwork Manager may authorize reviewers.')
+        with self.env.cr.savepoint():
+            self._lock()
+            self.check_access('write')
+            others = {k: v for k, v in vals.items() if k != 'reviewer_partner_ids'}
+            if others:
+                super().write(others)
+            for proof in self:
+                before = proof.reviewer_partner_ids
+                super(ArtworkProof, proof).write({'reviewer_partner_ids': vals['reviewer_partner_ids']})
+                proof._check_reviewers()
+                for kind, partners in [('reviewer_added', proof.reviewer_partner_ids - before),
+                                       ('reviewer_removed', before - proof.reviewer_partner_ids)]:
+                    for partner in partners:
+                        self.env['gt.artwork.event']._record_event(proof, kind, f'Reviewer: {partner.name} ({partner.id}).')
+        return True
+
+    @api.model
+    def _review_domain(self):
+        user = self.env.user
+        if not user.active or not user.has_group('base.group_portal') or not user.share:
+            raise AccessError('Artwork is unavailable.')
+        partner = user.partner_id
+        return [('active', '=', True), ('reviewer_partner_ids', 'in', partner.id),
+                ('partner_id.commercial_partner_id', '=', partner.commercial_partner_id.id),
+                ('company_id', 'in', user.company_ids.ids), ('submitted_once', '=', True)]
+
+    @api.model
+    def _portal_proof(self, proof_id, lock=False):
+        domain = self._review_domain()
+        # ORM search applies the complete authorization predicate before returning
+        # an exact record. No unscoped browse/sudo read is used for URL identities.
+        proof = self.sudo().search(domain + [('id', '=', int(proof_id))], limit=1)
+        if not proof:
+            raise AccessError('Artwork is unavailable.')
+        proof = proof.with_context(allowed_company_ids=[proof.company_id.id])
+        if lock:
+            proof._lock()
+            # Recheck after the shared proof lock. REPEATABLE READ collisions
+            # propagate to Odoo's transaction retry; no stale success is returned.
+            if not self.sudo().search_count(domain + [('id', '=', proof.id)]):
+                raise AccessError('Artwork is unavailable.')
+        return proof
+
+    def _visible_version(self, version_id):
+        self.ensure_one()
+        version = self.env['gt.artwork.version'].sudo().search([
+            ('id', '=', int(version_id)), ('proof_id', '=', self.id),
+            ('company_id', '=', self.company_id.id), ('submitted_at', '!=', False),
+            ('state', 'in', ['submitted', 'changes_requested', 'approved', 'superseded'])], limit=1)
+        if not version:
+            raise AccessError('Artwork is unavailable.')
+        return version
+
+    def action_submit(self):
+        self.ensure_one()
+        if not self._is_manager():
+            raise AccessError('Only Artwork Managers may send artwork for review.')
+        with self.env.cr.savepoint():
+            self._lock()
+            self.check_access('write')
+            if self.state != 'draft' or self.current_version_id.state != 'draft':
+                raise UserError('A current draft version is required.')
+            if not self.reviewer_partner_ids:
+                raise ValidationError('At least one authorized reviewer is required.')
+            self._check_reviewers()
+            if not self.review_deadline or self.review_deadline < fields.Date.context_today(self):
+                raise ValidationError('A review deadline today or later is required.')
+            self._check_company()
+            self._check_relations()
+            self.current_version_id._verify_integrity()
+            cycle = self.approval_cycle + int(bool(self.review_requested_at) or not self.approval_cycle)
+            now = fields.Datetime.now()
+            super(ArtworkVersion, self.current_version_id).write({
+                'state': 'submitted', 'submitted_by': self.env.uid, 'submitted_at': now, 'approval_cycle': cycle})
+            super(ArtworkProof, self).write({'state': 'in_review', 'submitted_once': True,
+                'approval_cycle': cycle, 'review_requested_at': now, 'review_requested_by': self.env.uid,
+                'approved_version_id': False})
+            self.env['gt.artwork.event']._record_event(self, 'review_requested',
+                'Customer review requested; authorized contacts: ' + ', '.join(self.reviewer_partner_ids.mapped('name')),
+                self.current_version_id, 'draft', 'in_review')
+            self._queue_invitations()
+            self.env['gt.artwork.event']._record_event(self, 'version_submitted', 'Artwork frozen for customer review.',
+                                                      self.current_version_id, 'draft', 'in_review')
+        return True
+
+    def _queue_invitations(self, resend=False):
+        self.ensure_one()
+        self._check_reviewers()
+        now = fields.Datetime.now()
+        if resend and self.last_invitation_at and now - self.last_invitation_at < timedelta(minutes=5):
+            return False
+        mails = self.env['mail.mail'].sudo().browse()
+        for partner in self.reviewer_partner_ids:
+            if not partner.email:
+                raise ValidationError('Each authorized reviewer requires an email address.')
+            body = Markup('<p>{} — {} — {}</p><p>Review deadline: {}</p><p><a href="{}">Review artwork</a></p>'
+                          '<p>Sign in to approve this exact version or request changes.</p>').format(
+                self.name, self.artwork_title, self.current_version_id.name, self.review_deadline,
+                self.get_base_url() + f'/my/artwork/{self.id}')
+            mails |= self.env['mail.mail'].sudo().create({'subject': f'Artwork review: {self.name}',
+                'body_html': body, 'email_to': partner.email, 'email_from': self.company_id.partner_id.email_formatted
+                    or self.env.user.email_formatted, 'auto_delete': False})
+        super(ArtworkProof, self).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})
+        self.env['gt.artwork.event']._record_event(self, 'invitation_resent' if resend else 'invitation_queued',
+            'Review email queued. Delivery is not confirmed.', self.current_version_id)
+        return True
+
+    def action_resend_invitation(self):
+        self.ensure_one()
+        if not self._is_manager():
+            raise AccessError('Only Artwork Managers may resend invitations.')
+        with self.env.cr.savepoint():
+            self._lock()
+            self.check_access('write')
+            if self.state != 'in_review':
+                raise UserError('Only active reviews have invitations.')
+            self._queue_invitations(resend=True)
+        return True
+
+    @api.model
+    def _customer_response(self, proof_id, version_id, cycle, operation, text='', confirmed=False):
+        with self.env.cr.savepoint():
+            proof = self._portal_proof(proof_id, lock=True)
+            version = proof._visible_version(version_id)
+            if operation not in ('general', 'approved', 'changes_requested'):
+                raise ValidationError('Unsupported response.')
+            if operation == 'approved' and confirmed is not True:
+                raise ValidationError('Explicit approval confirmation is required.')
+            note = text_value(text, required=operation != 'approved')
+            existing = proof.approval_ids.filtered(lambda a: a.approval_cycle == int(cycle))
+            if existing:
+                if (operation == existing.decision and existing.version_id == version
+                        and existing.approver_user_id.id == self.env.uid
+                        and (existing.customer_note or '') == note):
+                    return existing  # exact retry: no duplicate side effects
+                raise UserError('This review cycle already has a customer decision.')
+            if (proof.state != 'in_review' or proof.current_version_id != version or version.state != 'submitted'
+                    or proof.approval_cycle != int(cycle) or version.approval_cycle != int(cycle)):
+                raise UserError('This review is no longer current. Reload the artwork page.')
+            now = fields.Datetime.now()
+            actor = self.env.user
+            if operation == 'general':
+                result = self.env['gt.artwork.comment']._record_comment(proof, version, note, 'general')
+                event = 'customer_comment_added'
+            else:
+                version._verify_integrity()
+                values = {'proof_id': proof.id, 'version_id': version.id, 'company_id': proof.company_id.id,
+                    'approval_cycle': int(cycle), 'decision': operation, 'approver_partner_id': actor.partner_id.id,
+                    'approver_user_id': actor.id, 'approver_name_snapshot': actor.partner_id.name,
+                    'approver_email_snapshot': actor.partner_id.email or '',
+                    'customer_name_snapshot': proof.partner_id.commercial_partner_id.name,
+                    'proof_reference_snapshot': proof.name, 'product_name_snapshot': proof.product_id.display_name or proof.artwork_title,
+                    'artwork_version_snapshot': version.name, 'file_name_snapshot': version.file_name,
+                    'file_mimetype_snapshot': version.file_mimetype, 'file_size_snapshot': version.file_size,
+                    'file_checksum_snapshot': version.file_checksum, 'decision_datetime': now,
+                    'approval_statement_snapshot': STATEMENT if operation == 'approved' else 'Customer requested corrections.',
+                    'customer_note': note, 'correction_reason': note if operation == 'changes_requested' else False}
+                result = self.env['gt.artwork.approval']._record_decision(values)
+                super(ArtworkVersion, version).write({'state': operation})
+                updated = {'state': operation}
+                if operation == 'approved':
+                    updated.update(approved_version_id=version.id, last_approved_version_id=version.id)
+                    proof.activity_feedback(['mail.mail_activity_data_todo'])
+                else:
+                    self.env['gt.artwork.comment']._record_comment(proof, version, note, 'correction')
+                super(ArtworkProof, proof).write(updated)
+                recipient = proof.responsible_id if operation == 'approved' else proof.designer_id or proof.responsible_id
+                proof.activity_schedule('mail.mail_activity_data_todo', user_id=recipient.id,
+                    summary='Artwork approved' if operation == 'approved' else 'Artwork corrections requested',
+                    note=escape(note) if note else 'Customer approved the exact submitted artwork.')
+                event = 'artwork_approved' if operation == 'approved' else 'changes_requested'
+            super(ArtworkProof, proof).write({'last_customer_response_at': now})
+            audit = self.env['gt.artwork.event']._record_event(proof, event, 'Authenticated customer response recorded.',
+                version, 'in_review', proof.state)
+            if operation != 'general':
+                from .event import ArtworkEvent
+                super(ArtworkEvent, audit).write({'decision_id': result.id})
+            return result
+
+    def action_request_revision(self):
+        self.ensure_one()
+        if not self._is_manager():
+            raise AccessError('Only Artwork Managers may reopen approved artwork.')
+        return {'type': 'ir.actions.act_window', 'name': 'Request New Revision',
+                'res_model': 'gt.artwork.revision.wizard', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_proof_id': self.id}}
+
+    def _request_revision(self, reason, file_name, file_data, revision_notes):
+        self.ensure_one()
+        if not self._is_manager():
+            raise AccessError('Only Artwork Managers may reopen approved artwork.')
+        reason = text_value(reason)
+        text_value(revision_notes)
+        with self.env.cr.savepoint():
+            self._lock()
+            self.check_access('write')
+            if self.state != 'approved':
+                raise UserError('Only approved, unreleased artwork can be reopened.')
+            super(ArtworkProof, self).write({'state': 'draft', 'approved_version_id': False,
+                'approval_cycle': self.approval_cycle + 1, 'review_requested_at': False})
+            version = self.env['gt.artwork.version'].create({'proof_id': self.id, 'file_name': file_name,
+                'file_data': file_data, 'revision_notes': revision_notes})
+            self.env['gt.artwork.event']._record_event(self, 'revision_requested', reason, version, 'approved', 'draft')
+            self.env['gt.artwork.event']._record_event(self, 'approval_cycle_opened',
+                'Historical approval retained; effective approval cleared. Fresh customer approval required.', version)
+        return True
+
+    def action_review_records(self, model):
+        self.ensure_one()
+        self.check_access('read')
+        if model not in ('gt.artwork.version', 'gt.artwork.comment', 'gt.artwork.approval'):
+            raise AccessError('Unsupported artwork records.')
+        return {'type': 'ir.actions.act_window', 'name': 'Artwork History', 'res_model': model,
+                'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)], 'context': {'create': False}}
