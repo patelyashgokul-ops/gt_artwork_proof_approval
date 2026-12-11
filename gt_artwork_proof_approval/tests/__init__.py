@@ -9,3 +9,5 @@ from . import test_production_concurrency
 from . import test_production_http
 from . import test_reverification
 from . import test_notifications
+from . import test_reports
+from . import test_notification_production

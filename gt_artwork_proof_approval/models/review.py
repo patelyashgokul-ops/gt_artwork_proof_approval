@@ -74,6 +74,12 @@ class ArtworkReview(models.Model):
     def create(self, vals_list):
         if any('reviewer_partner_ids' in v for v in vals_list) and not self._is_manager():
             raise AccessError('Only an Artwork Manager may authorize reviewers.')
+        for values in vals_list:
+            if 'review_deadline' not in values:
+                company = self.env['res.company'].browse(values.get('company_id') or self.env.company.id)
+                if company not in self.env.companies:
+                    raise AccessError('Company is not authorized.')
+                values['review_deadline'] = company._artwork_today() + timedelta(days=company.sudo().gt_artwork_default_approval_days)
         with self.env.cr.savepoint():
             proofs = super().create(vals_list)
             for proof in proofs:

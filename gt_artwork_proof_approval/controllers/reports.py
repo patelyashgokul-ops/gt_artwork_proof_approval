@@ -13,7 +13,7 @@ class ArtworkReports(http.Controller):
             docs = authorized(request.env, 'approval_certificate', [decision_id])
             if docs.proof_id != proof:
                 return request.not_found()
-            pdf, _ = request.env['ir.actions.report']._render_qweb_pdf(
+            pdf, _ = request.env['ir.actions.report'].with_context(force_report_rendering=True)._render_qweb_pdf(
                 'gt_artwork_proof_approval.report_approval_certificate', res_ids=[decision_id])
             request.env['gt.artwork.event']._record_event(proof, 'report_downloaded',
                 f'Authenticated approval certificate download: decision #{decision_id}.', docs.version_id)

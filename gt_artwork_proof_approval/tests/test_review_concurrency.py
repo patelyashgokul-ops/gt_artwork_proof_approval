@@ -7,6 +7,8 @@ from unittest.mock import patch
 from psycopg2.errors import SerializationFailure
 
 from odoo import api
+from odoo import fields
+from datetime import timedelta
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase, new_test_user
@@ -34,6 +36,7 @@ class TestReviewConcurrency(TransactionCase):
                 users.append(user)
             manager = env['gt.artwork.proof'].with_user(users[0]).with_context(allowed_company_ids=[company.id])
             proof = manager.create({'partner_id': customer.id, 'artwork_title': 'Concurrent review',
+                                   'review_deadline': company._artwork_today() + timedelta(days=2),
                                    'reviewer_partner_ids': [(6, 0, [u.partner_id.id for u in users[1:]])]})
             version = env['gt.artwork.version'].with_user(users[0]).with_context(allowed_company_ids=[company.id]).create({
                 'proof_id': proof.id, 'file_name': 'race.pdf', 'file_data': BinaryBytes(samples()['pdf'])})
@@ -53,7 +56,7 @@ class TestReviewConcurrency(TransactionCase):
         def worker(index):
             cr = cursors[index]
             operation = operations[index]
-            uid = uids[0] if operation in ('revoke', 'revision', 'reopen') else uids[index + 1]
+            uid = uids[0] if operation in ('revoke', 'revision', 'reopen', 'reminder') else uids[index + 1]
             collided = False
             for attempt in range(4):
                 env = api.Environment(cr, uid, {'allowed_company_ids': [company_id]})
@@ -65,7 +68,9 @@ class TestReviewConcurrency(TransactionCase):
                         proof._lock()  # deterministically revoke ahead of the stale approver
                     if attempt == 0:
                         barrier.wait(timeout=15)
-                    if operation == 'revoke':
+                    if operation == 'reminder':
+                        env['gt.artwork.notification'].sudo()._process_proof(proof)
+                    elif operation == 'revoke':
                         proof.write({'reviewer_partner_ids': [(5,)]})
                     elif operation == 'revision':
                         env['gt.artwork.version'].create({'proof_id': proof_id, 'file_name': 'new.pdf',
@@ -96,6 +101,18 @@ class TestReviewConcurrency(TransactionCase):
             proof = env['gt.artwork.proof'].browse(proof_id)
             decisions = proof.approval_ids
             self.assertLessEqual(len(decisions), 1)
+            if 'reminder' in operations:
+                reminders = env['gt.artwork.notification'].sudo().search([
+                    ('company_id', '=', company_id), ('proof_id', '=', proof_id),
+                    ('notification_type', '=', 'review_reminder')])
+                self.assertLessEqual(len(reminders), 2)  # One for each of two reviewers.
+                self.assertEqual(len(reminders.mapped('deduplication_key')), len(set(reminders.mapped('deduplication_key'))))
+                if decisions:
+                    self.assertFalse(reminders.filtered(lambda n: n.mail_id.state == 'outgoing'))
+                else:
+                    self.assertEqual(len(reminders), 2)
+                self.assertEqual([r[1] for r in results].count('committed'), 2)
+                return
             if initially_approved:
                 self.assertEqual(proof.state, 'draft')
                 self.assertEqual(proof.approval_cycle, 2)
@@ -147,3 +164,11 @@ class TestReviewConcurrency(TransactionCase):
         # The duplicate is made by the original approving person; either its
         # idempotent read completes before reopening or its stale retry fails.
         self.race(['approved', 'reopen'], initially_approved=True)
+
+    @mute_logger('odoo.sql_db')
+    def test_p4_t21_concurrent_reminder_workers(self):
+        self.race(['reminder', 'reminder'])
+
+    @mute_logger('odoo.sql_db')
+    def test_p4_t22_concurrent_approval_and_reminder(self):
+        self.race(['reminder', 'approved'])

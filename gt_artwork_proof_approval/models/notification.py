@@ -256,41 +256,47 @@ class Notification(models.Model):
             proofs = service.env['gt.artwork.proof'].search([
                 ('company_id', '=', company.id), ('state', '=', 'in_review')], order='write_date, id', limit=limit)
             for proof in proofs:
-                proof._lock()
-                if proof.state != 'in_review' or proof.current_version_id.state != 'submitted' or not proof.review_deadline:
-                    continue
-                today = company._artwork_today()
-                days = (today - proof.review_deadline).days
-                users = service._review_users(proof)
-                for user in users:
-                    if company.gt_artwork_reminder_enabled and -company.gt_artwork_reminder_before_days <= days <= 0:
-                        service._schedule(proof, 'review_reminder', user)
-                    elif company.gt_artwork_overdue_reminder_enabled and days > 0:
-                        previous = service.search([('company_id', '=', company.id), ('proof_id', '=', proof.id),
-                            ('approval_cycle', '=', proof.approval_cycle), ('version_id', '=', proof.current_version_id.id),
-                            ('recipient_user_id', '=', user.id), ('notification_type', '=', 'overdue_reminder')], order='scheduled_at desc, id desc')
-                        if len(previous) >= company.gt_artwork_max_overdue_reminders:
-                            continue
-                        if previous and (today - company._artwork_today(previous[0].scheduled_at)).days < company.gt_artwork_overdue_interval_days:
-                            continue
-                        service._schedule(proof, 'overdue_reminder', user, occurrence=len(previous) + 1)
-                if users and company.gt_artwork_manager_escalation_enabled and days >= company.gt_artwork_escalation_after_days and days > 0:
-                    manager = service._manager(proof)
-                    if manager:
-                        service._schedule(proof, 'manager_escalation', manager, activity=True)
-                # A rotating cursor using write_date avoids starvation after the first batch.
-                from .artwork import ArtworkProof
-                super(ArtworkProof, proof).write({'write_date': fields.Datetime.now()})
+                service._process_proof(proof)
             obsolete = service.search([('company_id', '=', company.id), ('state', 'in', ['pending', 'queued'])], limit=limit)
             for record in obsolete:
                 record.proof_id._lock()
                 service._cancel_obsolete(record.proof_id)
                 record._sync_transport()
 
+    @api.model
+    def _process_proof(self, proof):
+        proof._lock()
+        company = proof.company_id.sudo()
+        if (not proof.active or proof.state != 'in_review' or proof.current_version_id.state != 'submitted'
+                or proof.current_version_id.approval_cycle != proof.approval_cycle or not proof.review_deadline
+                or proof.approval_ids.filtered(lambda a: a.approval_cycle == proof.approval_cycle)):
+            return
+        today = company._artwork_today()
+        days = (today - proof.review_deadline).days
+        users = self._review_users(proof)
+        for user in users:
+            if company.gt_artwork_reminder_enabled and -company.gt_artwork_reminder_before_days <= days <= 0:
+                self._schedule(proof, 'review_reminder', user)
+            elif company.gt_artwork_overdue_reminder_enabled and days > 0:
+                previous = self.sudo().search([('company_id', '=', company.id), ('proof_id', '=', proof.id),
+                    ('approval_cycle', '=', proof.approval_cycle), ('version_id', '=', proof.current_version_id.id),
+                    ('recipient_user_id', '=', user.id), ('notification_type', '=', 'overdue_reminder')], order='scheduled_at desc, id desc')
+                if len(previous) >= company.gt_artwork_max_overdue_reminders:
+                    continue
+                if previous and (today - company._artwork_today(previous[0].scheduled_at)).days < company.gt_artwork_overdue_interval_days:
+                    continue
+                self._schedule(proof, 'overdue_reminder', user, occurrence=len(previous) + 1)
+        if users and company.gt_artwork_manager_escalation_enabled and days >= company.gt_artwork_escalation_after_days and days > 0:
+            manager = self._manager(proof)
+            if manager:
+                self._schedule(proof, 'manager_escalation', manager, activity=True)
+        from .artwork import ArtworkProof
+        super(ArtworkProof, proof).write({'write_date': fields.Datetime.now()})
+
     def _sync_transport(self):
         for record in self.sudo():
             mail = record.mail_id
-            if record.state != 'queued' or not mail:
+            if record.state not in ('queued', 'failed') or not mail:
                 continue
             values = {}
             if mail.state == 'sent':
@@ -343,11 +349,18 @@ class Mail(models.Model):
             proof.with_context(allowed_company_ids=[proof.company_id.id])._lock()
             self.env['gt.artwork.notification']._cancel_obsolete(proof)
         eligible = self.filtered(lambda mail: mail.state == 'outgoing')
-        return super(Mail, eligible)._send(*args, **kwargs)
+        # Odoo temporarily marks in-flight messages as exception. Synchronize at
+        # the postprocessing boundary, before its optional per-message commit.
+        return super(Mail, eligible.with_context(artwork_transport_processing=True))._send(*args, **kwargs)
+
+    def _postprocess_sent_message(self, success_pids, success_emails, failure_reason=False, failure_type=None):
+        self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])._sync_transport()
+        return super()._postprocess_sent_message(success_pids, success_emails,
+            failure_reason=failure_reason, failure_type=failure_type)
 
     def write(self, vals):
         result = super().write(vals)
-        if 'state' in vals:
+        if 'state' in vals and not self.env.context.get('artwork_transport_processing'):
             self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])._sync_transport()
         return result
 
