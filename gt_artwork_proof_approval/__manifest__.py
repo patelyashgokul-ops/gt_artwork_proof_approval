@@ -12,7 +12,7 @@
     'depends': ['mail', 'sale_management'],
     'external_dependencies': {'python': ['PIL', 'pypdf']},
     'data': [
-        'security/groups.xml', 'security/ir.model.access.csv',
+        'security/groups.xml', 'security/ir.access.csv',
         'security/rules.xml', 'data/sequence.xml',
         'views/artwork_views.xml', 'views/configuration_views.xml',
         'wizard/upload_views.xml', 'views/menus.xml',
@@ -20,4 +20,5 @@
     'application': True,
     'installable': True,
 }
+
 
