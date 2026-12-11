@@ -41,6 +41,7 @@ class Notification(models.Model):
     failure_reason = fields.Text()
     mail_id = fields.Many2one('mail.mail', ondelete='set null')
     activity_id = fields.Many2one('mail.activity', ondelete='set null')
+    activity_failure_reason = fields.Char()
     deduplication_key = fields.Char(required=True, index=True)
     message_snapshot = fields.Text()
     occurrence = fields.Integer(default=0)
@@ -196,7 +197,11 @@ class Notification(models.Model):
                             proof.name, proof.partner_id.name, version.name, proof.review_deadline,
                             record.message_snapshot, record._review_url()))
                     record._update({'activity_id': item.id})
-            except (AccessError, UserError):
+            except Exception as exc:
+                import psycopg2
+                if isinstance(exc, psycopg2.Error):
+                    raise
+                record._update({'activity_failure_reason': 'Internal follow-up activity could not be created. Manager investigation required.'})
                 _logger.warning('Artwork follow-up activity could not be created notification=%s', record.id)
         record._queue()
         self.env['gt.artwork.event']._record_event(proof, 'notification_scheduled',
@@ -235,6 +240,9 @@ class Notification(models.Model):
     def _cancel_obsolete(self, proof):
         for record in self.sudo().search([('company_id', '=', proof.company_id.id), ('proof_id', '=', proof.id),
                                          ('state', 'in', ['pending', 'queued', 'failed', 'skipped'])]):
+            if record.mail_id.state == 'sent':
+                record._sync_transport()
+                continue
             if not record._relevant():
                 if record.mail_id.state == 'outgoing':
                     record.mail_id.sudo().write({'state': 'cancel'})

@@ -1,7 +1,7 @@
 {
     'name': 'Artwork Proof Approval',
     'version': '20.0.4.0.0',
-    'summary': 'Private artwork files, immutable submissions and version history',
+    'summary': 'Secure artwork approval, production controls, notifications and approval certificates',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
     'website': 'mailto:patelyash.gokul@gmail.com',
