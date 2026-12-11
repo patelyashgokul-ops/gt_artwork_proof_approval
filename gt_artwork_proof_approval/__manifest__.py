@@ -10,7 +10,7 @@
     'price': 149.0,
     'currency': 'USD',
     'depends': ['mail', 'sale_management'],
-    'external_dependencies': {'python': ['PIL', 'pypdf']},
+    'external_dependencies': {'python': ['Pillow', 'pypdf']},
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
         'security/rules.xml', 'data/sequence.xml',
