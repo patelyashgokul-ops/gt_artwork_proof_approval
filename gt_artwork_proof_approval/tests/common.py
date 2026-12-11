@@ -31,15 +31,15 @@ class ArtworkFixtures:
         cls.customer_other = cls.env['res.partner'].create({'name': 'Synthetic Other Customer', 'company_id': cls.company_a.id})
         cls.users = {}
         for role in ('user', 'designer', 'manager', 'production'):
-            cls.users[role] = new_test_user(cls.env, login='artwork_test_' + role,
+            cls.users[role] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_' + role,
                 groups=MODULE + 'group_' + role,
                 company_id=cls.company_a.id, company_ids=[(6, 0, [cls.company_a.id])])
-        cls.users['outsider'] = new_test_user(cls.env, login='artwork_test_outsider',
+        cls.users['outsider'] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_outsider',
             company_id=cls.company_a.id, company_ids=[(6, 0, [cls.company_a.id])])
-        cls.users['portal'] = new_test_user(cls.env, login='artwork_test_portal', groups='base.group_portal',
+        cls.users['portal'] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_portal', groups='base.group_portal',
             company_id=cls.company_a.id, company_ids=[(6, 0, [cls.company_a.id])])
         cls.users['public'] = cls.env.ref('base.public_user')
-        cls.users['manager_b'] = new_test_user(cls.env, login='artwork_test_manager_b',
+        cls.users['manager_b'] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_manager_b',
             groups=MODULE + 'group_manager', company_id=cls.company_b.id,
             company_ids=[(6, 0, [cls.company_b.id])])
         # Sales access is granted explicitly, not implied by artwork groups.

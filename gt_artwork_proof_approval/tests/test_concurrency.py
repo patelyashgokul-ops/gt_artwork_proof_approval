@@ -2,6 +2,8 @@
 from concurrent.futures import ThreadPoolExecutor
 import threading
 import uuid
+import faulthandler
+from pathlib import Path
 
 import psycopg2
 
@@ -18,6 +20,10 @@ from .common import samples, MODULE
 class TestArtworkConcurrency(TransactionCase):
     @mute_logger('odoo.sql_db')
     def test_t33_concurrent_version_allocation(self):
+        trace = (Path(__file__).resolve().parents[1] / '.test/concurrency_stacks.log').open('w')
+        self.addCleanup(trace.close)
+        faulthandler.dump_traceback_later(35, file=trace)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         registry = self.env.registry
         suffix = uuid.uuid4().hex[:10]
         raw = samples()['pdf']
@@ -26,7 +32,7 @@ class TestArtworkConcurrency(TransactionCase):
         with registry.cursor() as cr:
             env = api.Environment(cr, self.env.uid, {})
             company = env['res.company'].create({'name': 'Synthetic concurrency ' + suffix})
-            manager = new_test_user(env, login='artwork_race_' + suffix, groups=MODULE + 'group_manager',
+            manager = new_test_user(env, login='artwork_race_' + suffix, groups=MODULE + 'group_manager', context={'no_reset_password': True},
                 company_id=company.id, company_ids=[(6, 0, [company.id])])
             customer = env['res.partner'].create({'name': 'Synthetic race customer ' + suffix, 'company_id': company.id})
             ctx = {'allowed_company_ids': [company.id]}
