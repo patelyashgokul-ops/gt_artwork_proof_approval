@@ -219,6 +219,14 @@ class Production(models.Model):
                           gt_artwork_binding_id=False, gt_artwork_started_at=False)
             prepared.append(values)
         with self.env.cr.savepoint():
+            from .sales import SaleLine
+            for values in prepared:
+                line = self.env['sale.order.line'].sudo().browse(values.get('sale_line_id'))
+                if line:
+                    if line.company_id.id != values.get('company_id', self.env.company.id):
+                        raise AccessError('Manufacturing and sales demand companies must match.')
+                    line._artwork_lock()
+                    super(SaleLine, line).write({'gt_artwork_requirement_locked': True})
             clean = self.with_context({k: v for k, v in self.env.context.items()
                 if not k.startswith('default_gt_artwork_') and k not in ('default_state', 'default_qty_producing')})
             jobs = super(Production, clean).create(prepared)

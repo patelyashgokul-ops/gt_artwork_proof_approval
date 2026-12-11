@@ -15,7 +15,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
     def test_t01_installation(self):
         module = self.env['ir.module.module'].search([('name', '=', 'gt_artwork_proof_approval')])
         self.assertEqual(module.state, 'installed')
-        self.assertEqual(module.latest_version, '20.0.2.0.0')
+        self.assertEqual(module.latest_version, '20.0.3.0.0')
 
     def test_t02_request(self):
         proof = self.proof()
@@ -335,7 +335,8 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
                 if view_type == 'form':
                     buttons = arch.xpath('//button[@name="action_submit"]')
                     self.assertEqual(len(buttons), int(role == 'manager'))
-                    self.assertFalse(arch.xpath('//button[contains(@name, "approve") or contains(@name, "release")]'))
+                    self.assertFalse(arch.xpath('//button[contains(@name, "approve")]'))
+                    self.assertEqual(len(arch.xpath('//button[@name="action_release_for_production"]')), int(role == 'manager'))
                     self.assertTrue(arch.xpath('//chatter'))
             meta = model.fields_get(['partner_id', 'artwork_title', 'state'])
             self.assertTrue(meta['partner_id']['required'])

@@ -680,3 +680,33 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
             'product_id': self.product.id, 'product_qty': 1})
         self.assertTrue(job.gt_artwork_required)
         self.assertEqual(job.state, 'draft')
+        default_product = self.as_role('mrp.production').with_context(default_product_id=self.product.id).create({'product_qty': 1})
+        self.assertTrue(default_product.gt_artwork_required)
+
+    def test_manufacturing_locks_draft_sales_requirement(self):
+        order = self.sales()
+        self.mo(order)
+        self.assertTrue(order.order_line.gt_artwork_requirement_locked)
+
+    def test_actual_product_variants(self):
+        attribute = self.env['product.attribute'].create({'name': 'Synthetic Print Size'})
+        sizes = self.env['product.attribute.value'].create([
+            {'name': 'Small', 'attribute_id': attribute.id}, {'name': 'Large', 'attribute_id': attribute.id}])
+        template = self.as_role('product.template').create({'name': 'Synthetic Variant Labels', 'gt_artwork_required': True,
+            'attribute_line_ids': [Command.create({'attribute_id': attribute.id, 'value_ids': [Command.set(sizes.ids)]})]})
+        variants = template.product_variant_ids
+        self.assertEqual(len(variants), 2)
+        order = self.as_role('sale.order').create({'partner_id': self.customer_a.id,
+            'order_line': [Command.create({'product_id': variants[0].id})]})
+        order.action_create_artwork_proofs()
+        proof = order.order_line.gt_artwork_proof_id
+        self.assertEqual(proof.product_id, variants[0])
+        with self.assertRaises(UserError):
+            order.order_line.write({'product_id': variants[1].id})
+
+    def test_revision_finds_unbound_sales_manufacturing(self):
+        order, proof, version = self.linked(released=True)
+        job = self.mo(order)
+        self.assertFalse(job.gt_artwork_binding_id)
+        self.revision(proof)
+        self.assertTrue(job._artwork_open_holds())
