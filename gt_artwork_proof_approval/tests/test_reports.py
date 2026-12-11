@@ -6,7 +6,7 @@ from pathlib import Path
 from pypdf import PdfReader
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
-from odoo.tests.common import TransactionCase, HttpCase
+from odoo.tests.common import TransactionCase, HttpCase, new_test_user
 from odoo.tools import BinaryBytes
 
 from .test_production import ProductionFixtures
@@ -111,6 +111,35 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         html = self.render('approval_certificate', approval.ids).decode()
         self.assertIn('Historical title unavailable', html)
         self.assertIn('Not recorded in historical evidence', html)
+
+    def test_pdf_company_branding_long_evidence_and_optional_fields(self):
+        self.company_a.logo = BinaryBytes(self.files['png'])
+        self.company_b.logo = BinaryBytes(self.files['jpg'])
+        customer = self.customer_b
+        customer.name = 'Société Épreuve - ' + ('Long customer organization name ' * 6)
+        self.product_b.name = 'Packaging product ' + ('long product reference ' * 10)
+        reviewer = new_test_user(self.env, login='phase4_report_portal_b', groups='base.group_portal',
+            context={'no_reset_password': True}, company_id=self.company_b.id,
+            company_ids=[(6, 0, self.company_b.ids)])
+        reviewer.partner_id.write({'parent_id': customer.id, 'email': 'certificate-b@example.test'})
+        proof = self.as_role('gt.artwork.proof', 'manager_b').create({
+            'partner_id': customer.id, 'artwork_title': 'Épreuve artwork - 包装', 'product_id': self.product_b.id,
+            'reviewer_partner_ids': [(6, 0, reviewer.partner_id.ids)]})
+        version = self.as_role('gt.artwork.version', 'manager_b').create({
+            'proof_id': proof.id, 'file_name': ('long_artwork_filename_reference_' * 5) + 'épreuve.pdf',
+            'file_data': BinaryBytes(self.files['pdf'])})
+        proof.action_submit()
+        decision = self.env['gt.artwork.proof'].with_user(reviewer).with_context(allowed_company_ids=self.company_b.ids)._customer_response(
+            proof.id, version.id, proof.approval_cycle, 'approved', text='Épreuve approved.\nSecond line of customer evidence.', confirmed=True)
+        pdf = self.render('approval_certificate', decision.ids, role='manager_b', pdf=True)
+        (EVIDENCE/'approval_certificate_company_b_long.pdf').write_bytes(pdf)
+        text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
+        self.assertIn('Société', text)
+        self.assertIn('long_artwork_filename_reference_', text)
+        self.assertIn('Second line of customer evidence.', text)
+        self.assertIn('Not recorded in historical evidence', text)
+        with self.assertRaises(AccessError):
+            self.render('approval_certificate', decision.ids)
 
     def test_t59_t60_batch_report_security(self):
         job, proof, _ = self.bound()

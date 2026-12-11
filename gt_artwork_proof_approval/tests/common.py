@@ -26,6 +26,8 @@ class ArtworkFixtures:
         super().setUpClass()
         cls.company_a = cls.env['res.company'].create({'name': 'Synthetic Artwork A'})
         cls.company_b = cls.env['res.company'].create({'name': 'Synthetic Artwork B'})
+        cls.company_a.partner_id.email = 'artwork-a@example.test'
+        cls.company_b.partner_id.email = 'artwork-b@example.test'
         cls.customer_a = cls.env['res.partner'].create({'name': 'Synthetic Customer A', 'is_company': True, 'company_id': cls.company_a.id})
         cls.customer_b = cls.env['res.partner'].create({'name': 'Synthetic Customer B', 'company_id': cls.company_b.id})
         cls.customer_other = cls.env['res.partner'].create({'name': 'Synthetic Other Customer', 'company_id': cls.company_a.id})

@@ -3,6 +3,7 @@ import hashlib
 import logging
 from datetime import timedelta
 from markupsafe import Markup
+from odoo.tools.mail import email_normalize
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -116,10 +117,11 @@ class Notification(models.Model):
             return
         partner = self.recipient_partner_id.sudo()
         now = fields.Datetime.now()
-        self._update({'attempt_count': self.attempt_count + 1, 'recipient_email_snapshot': partner.email,
+        email = email_normalize(partner.email) if partner.email else False
+        self._update({'attempt_count': self.attempt_count + 1, 'recipient_email_snapshot': email or partner.email,
                       'mail_id': False})
-        if not partner.email:
-            self._update({'state': 'skipped', 'failure_reason': 'Recipient has no email address.'})
+        if not email:
+            self._update({'state': 'skipped', 'failure_reason': 'Recipient email is missing or invalid.'})
             self._record_attempt()
             return
         template = self.env.ref('gt_artwork_proof_approval.mail_' + self.notification_type, raise_if_not_found=False)
@@ -127,9 +129,12 @@ class Notification(models.Model):
             with self.env.cr.savepoint():
                 if not template:
                     raise UserError('Artwork notification template is missing.')
+                sender = self._sender_email()
+                if not sender:
+                    raise UserError('Configure an operational company sender or the Odoo default sender.')
                 # Never force-send or attach artwork. This transaction only queues mail.
                 mail_id = template.sudo().with_context(lang=partner.lang or 'en_US').send_mail(self.id,
-                    force_send=False, email_values={'email_to': partner.email, 'recipient_ids': [(5,)],
+                    force_send=False, email_values={'email_to': email, 'email_from': sender, 'recipient_ids': [(5,)],
                         'auto_delete': False, 'attachment_ids': [(5,)]})
                 self._update({'mail_id': mail_id, 'state': 'queued', 'queued_at': now,
                     'failure_reason': False, 'next_retry_at': False})
@@ -234,7 +239,7 @@ class Notification(models.Model):
     def _close_activities(self, proof, kinds):
         records = self.sudo().search([('company_id', '=', proof.company_id.id), ('proof_id', '=', proof.id),
             ('notification_type', 'in', kinds), ('activity_id', '!=', False)])
-        records.activity_id.action_feedback(feedback='Artwork workflow follow-up completed.')
+        records.activity_id.filtered('active').action_feedback(feedback='Artwork workflow follow-up completed.')
 
     @api.model
     def _cancel_obsolete(self, proof):

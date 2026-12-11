@@ -194,7 +194,7 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
         self.assertEqual(len(records), 1)
         self.assertTrue(records.activity_id)
         self.respond(proof, version)
-        self.assertFalse(records.activity_id.exists())
+        self.assertFalse(records.activity_id.active)
         self.assertTrue(unrelated.exists())
 
     def test_t26_correction_activity_closed_on_replacement(self):
@@ -206,7 +206,7 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
         self.upload(proof, revision_notes='Correction')
         with freeze_time('2027-01-18'):
             proof.action_submit()
-        self.assertFalse(n.activity_id.exists())
+        self.assertFalse(n.activity_id.active)
 
     def test_t27_manager_approval_activity(self):
         proof, version = self.clock_proof()

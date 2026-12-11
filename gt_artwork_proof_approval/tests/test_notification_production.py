@@ -26,7 +26,7 @@ class TestProductionNotifications(ProductionFixtures, TransactionCase):
         records = self.notifications(proof, 'production_released')
         self.assertTrue(records)
         self.assertTrue(records.filtered(lambda n: n.recipient_user_id == self.users['manager']))
-        self.assertFalse(approval_activity.exists())
+        self.assertFalse(approval_activity.active)
         self.assertFalse(records.mail_id.attachment_ids)
         self.env['gt.artwork.notification']._process_proof(proof)
         self.assertFalse(self.notifications(proof, 'review_reminder'))
@@ -58,6 +58,7 @@ class TestNotificationIntegrity(TransactionCase):
         with registry.cursor() as cr:
             env = api.Environment(cr, self.env.uid, {})
             company = env['res.company'].create({'name': 'Integrity notification ' + suffix})
+            company.partner_id.email = 'integrity-company@example.test'
             manager = new_test_user(env, login='integrity_notification_' + suffix, groups=MODULE+'group_manager',
                 context={'no_reset_password': True}, company_id=company.id, company_ids=[(6, 0, company.ids)])
             manager.partner_id.email = 'integrity@example.test'

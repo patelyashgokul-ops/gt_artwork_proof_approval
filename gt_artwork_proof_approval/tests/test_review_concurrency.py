@@ -25,6 +25,7 @@ class TestReviewConcurrency(TransactionCase):
         with registry.cursor() as cr:
             env = api.Environment(cr, self.env.uid, {})
             company = env['res.company'].create({'name': 'Review race ' + suffix})
+            company.partner_id.email = 'review-race@example.test'
             customer = env['res.partner'].create({'name': 'Review customer ' + suffix, 'is_company': True})
             users = []
             for index, group in enumerate((MODULE + 'group_manager', 'base.group_portal', 'base.group_portal')):
