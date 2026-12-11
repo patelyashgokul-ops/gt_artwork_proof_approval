@@ -63,8 +63,8 @@ class ArtworkProof(models.Model):
         self.flush_recordset()
         # Update, rather than only SELECT FOR UPDATE: Odoo uses REPEATABLE READ.
         # A concurrent stale snapshot must receive SerializationFailure and retry.
-        self.env.cr.execute('UPDATE gt_artwork_proof SET version_counter = version_counter WHERE id IN %s',
-                            [tuple(sorted(self.ids))])
+        for proof_id in sorted(self.ids):
+            self.env.cr.execute('UPDATE gt_artwork_proof SET version_counter = version_counter WHERE id = %s', [proof_id])
         self.invalidate_recordset()
         if any(p.company_id not in self.env.companies for p in self):
             raise AccessError('Artwork company is not authorized.')

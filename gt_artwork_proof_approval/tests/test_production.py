@@ -643,7 +643,12 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         second = self.mo(proof.sale_order_id, qty=2)
         second._artwork_associate(proof, self.customer_a, 'Partial batch')
         second.write({'qty_producing': 1})
-        second.with_context(mo_ids_to_backorder=second.ids).button_mark_done()
+        second.set_qty_producing()
+        second.move_raw_ids.picked = True
+        action = second.button_mark_done()
+        self.assertEqual(action['res_model'], 'mrp.production.backorder')
+        wizard = self.env[action['res_model']].with_context(action['context']).create({})
+        wizard.action_backorder()
         self.assertEqual(second.state, 'done')
         child = second.production_group_id.production_ids - second
         self.assertEqual(len(child), 1)

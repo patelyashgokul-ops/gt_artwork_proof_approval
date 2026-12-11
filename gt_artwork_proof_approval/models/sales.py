@@ -43,7 +43,8 @@ class SaleLine(models.Model):
     def _artwork_lock(self):
         self.check_access('write')
         self.flush_recordset()
-        self.env.cr.execute('UPDATE sale_order_line SET id=id WHERE id IN %s', [tuple(sorted(self.ids))])
+        for line_id in sorted(self.ids):
+            self.env.cr.execute('UPDATE sale_order_line SET id=id WHERE id=%s', [line_id])
         self.invalidate_recordset()
 
     def _artwork_result(self, integrity=False):
