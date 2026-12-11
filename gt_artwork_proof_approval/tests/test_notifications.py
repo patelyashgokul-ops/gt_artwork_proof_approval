@@ -200,7 +200,7 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
     def test_t26_correction_activity_closed_on_replacement(self):
         proof, version = self.clock_proof()
         self.respond(proof, version, 'changes_requested', text='<script>bad()</script> Correct logo')
-        n = self.records(proof, 'correction_requested')
+        n = self.records(proof, 'correction_requested').filtered(lambda record: record.recipient_user_id == self.users['designer'])
         self.assertEqual(n.recipient_user_id, self.users['designer'])
         self.assertTrue(n.activity_id)
         self.upload(proof, revision_notes='Correction')

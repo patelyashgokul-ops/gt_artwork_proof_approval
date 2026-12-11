@@ -8,6 +8,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase, HttpCase, new_test_user
 from odoo.tools import BinaryBytes
+from odoo.tools import config
 
 from .test_production import ProductionFixtures
 from .common import MODULE
@@ -16,6 +17,11 @@ EVIDENCE = Path(__file__).resolve().parents[1] / '.test'
 
 
 class ReportHelpers(ProductionFixtures):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['ir.config_parameter'].sudo().set_str('report.url', f'http://127.0.0.1:{config["http_port"]}')
+
     def render(self, kind, ids, role='manager', pdf=False):
         reports = self.as_role('ir.actions.report', role)
         if pdf:
@@ -163,7 +169,8 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         other_order, other, version = self.linked(approved=False)
         self.decision(other, version, 'changes_requested', text=note)
         notification = self.env['gt.artwork.notification'].sudo().search([
-            ('proof_id', '=', other.id), ('notification_type', '=', 'correction_requested')])
+            ('proof_id', '=', other.id), ('notification_type', '=', 'correction_requested'),
+            ('recipient_user_id', '=', self.users['designer'].id)])
         self.assertIn('&lt;script&gt;', notification.mail_id.body_html)
         self.assertNotIn('<script>alert', notification.mail_id.body_html)
 

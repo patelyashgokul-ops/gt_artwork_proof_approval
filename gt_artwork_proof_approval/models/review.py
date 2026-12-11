@@ -215,14 +215,19 @@ class ArtworkReview(models.Model):
             return False
         service = self.env['gt.artwork.notification']
         mails = self.env['mail.mail'].sudo().browse()
+        notifications = service.sudo().browse()
         occurrence = len(service.sudo().search([('proof_id', '=', self.id), ('company_id', '=', self.company_id.id),
             ('approval_cycle', '=', self.approval_cycle), ('notification_type', '=', 'review_invitation')])) if resend else 0
         for user in service._review_users(self):
             notification = service._schedule(self, 'review_invitation', user, occurrence=occurrence)
+            notifications |= notification
             mails |= notification.mail_id
         super(ArtworkProof, self.sudo()).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})
-        self.env['gt.artwork.event']._record_event(self, 'invitation_resent' if resend else 'invitation_queued',
-            'Review email queued. Delivery is not confirmed.', self.current_version_id)
+        queued = len(notifications.filtered(lambda n: n.state == 'queued'))
+        event_type = ('invitation_resent' if resend else 'invitation_queued') if queued else 'notification_failed'
+        self.env['gt.artwork.event']._record_event(self, event_type,
+            f'Review invitation processing: {queued} queued; {len(notifications) - queued} not queued. Delivery is not confirmed.',
+            self.current_version_id)
         return True
 
     def action_resend_invitation(self):

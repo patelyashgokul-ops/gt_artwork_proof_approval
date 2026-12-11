@@ -279,10 +279,13 @@ class Notification(models.Model):
             return
         users = self._manager(p)
         if kind == 'correction_requested':
-            users = p.designer_id or p.responsible_id
+            users = p.designer_id | p.responsible_id
+        elif kind == 'revision_requested':
+            users |= p.designer_id | p.responsible_id
         for user in users:
             self._schedule(p, kind, user, version=event.version_id, event=event,
-                           activity=kind in ('correction_requested', 'artwork_approved'))
+                           activity=(kind == 'artwork_approved' or
+                               (kind == 'correction_requested' and user == (p.designer_id or p.responsible_id))))
         if kind in ('production_released', 'revision_requested', 'production_hold', 'hold_resolved'):
             jobs = event.production_id or self.env['mrp.production'].sudo().search([
                 ('company_id', '=', p.company_id.id), ('gt_artwork_proof_id', '=', p.id)])
