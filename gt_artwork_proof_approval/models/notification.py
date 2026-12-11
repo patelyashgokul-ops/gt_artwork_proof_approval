@@ -379,8 +379,11 @@ class Notification(models.Model):
     def _review_url(self):
         self.ensure_one()
         base = self.env['ir.config_parameter'].sudo().get_str('web.base.url', '').rstrip('/')
-        return base + (f'/my/artwork/{self.proof_id.id}' if self.notification_type in CUSTOMER
-                       else f'/odoo/gt.artwork.proof/{self.proof_id.id}')
+        if self.notification_type in CUSTOMER:
+            return base + f'/my/artwork/{self.proof_id.id}'
+        if self.production_id:
+            return base + f'/odoo/mrp.production/{self.production_id.id}'
+        return base + f'/odoo/gt.artwork.proof/{self.proof_id.id}'
 
 
 class Attempt(models.Model):

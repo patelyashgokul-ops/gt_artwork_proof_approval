@@ -128,3 +128,16 @@ class Proof(models.Model):
         self.check_access('read')
         return {'type': 'ir.actions.act_window', 'name': 'Production Releases', 'res_model': 'gt.artwork.release',
                 'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)]}
+
+
+class Production(models.Model):
+    _inherit = 'mrp.production'
+
+    def action_print_artwork_release(self):
+        self.ensure_one()
+        self.check_access('read')
+        if self.company_id not in self.env.companies:
+            raise AccessError('Manufacturing company is unavailable.')
+        release = self.sudo().gt_artwork_binding_id.release_id
+        authorized(self.env, 'production_release', release.ids)
+        return self.env.ref(PREFIX+'report_production_release').report_action(release.ids)

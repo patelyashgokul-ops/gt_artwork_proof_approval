@@ -210,11 +210,76 @@ Phase 3 verification and requirement traceability are under `.test/`; runnable
 Odoo tests remain in `tests/`. Current UI verification uses ORM view architecture,
 field metadata, role/company access and actual HTTP endpoints. Visual CSS,
 responsive layout and browser rendering are not verified in this phase. No
-Computer Use is used. Reminder automation, PDF certificates/release reports,
-dashboards, external printing control and publication packaging remain excluded.
+Computer Use was used in Phase 3 reverification. The Phase 4 changes below add
+reminder automation and PDF evidence. Dashboards, external printing control and
+publication packaging remain excluded.
 
 For Phase 3 reproduction, run `.test/run_phase3.py` using the project virtualenv
 Python for an isolated fresh database, or `.test/upgrade_phase3.py` for a retained
 Phase 2 clone. `.test/recheck_phase3.py fresh|upgrade` reruns the discovered suite
 on those synthetic databases. Prior Phase 1/2 scripts and reports remain historical
 evidence. Session-directory permissions must allow the real HTTP tests to write.
+
+## Phase 4 communication and evidence
+
+Company notification policies are configured by Artwork Managers through
+**Artwork Approval → Notification Policy**, independently for each authorized
+company. The same fields are available on `res.company` and related
+`res.config.settings` fields. Calendar dates use the company's explicit artwork
+timezone (default UTC), rather than a cron user's timezone. Recorded event and
+transport timestamps are UTC. New review deadlines default to five calendar days.
+
+An hourly bounded scheduler sends one reminder between two days before the
+deadline and the deadline date, then at most three overdue reminders. The first
+overdue opportunity is the day after the deadline; subsequent opportunities are
+at least three company-local calendar days after the last recorded scheduling
+date. All intervals and counts are configurable. Missed runs schedule one current
+opportunity per reviewer, never a backlog. Skipped or failed overdue opportunities
+count toward the configured maximum; managers may retry eligible failures.
+Disabling customer reminders does not disable manager escalation or production
+security. Escalation defaults to two days overdue and creates its own activity.
+
+`gt.artwork.notification` centralizes invitations, reminders, escalations,
+corrections, approvals, releases, revisions, holds and integrity alerts. Exact
+responsible recipients are checked for company membership, record access and
+current authorization. Deterministic SHA-256 keys have a database uniqueness
+constraint; proof locking matches approval and manufacturing workflows. Reviewer
+account/contact metadata is locked for authorization revalidation. Standard mail
+processing revalidates queued messages before transport. Sent mail cannot be
+recalled. “Sent” means acceptance by configured transport, never proof that the
+recipient received or read the email.
+
+Notification and separate attempt records retain email snapshots, queue status,
+timestamps and safe failure reasons after standard mail records are removed.
+Automatic transport retries are not duplicated: an Artwork Manager can retry a
+relevant failed/skipped notification up to three times after increasing waiting
+periods. The previous queue entry is cancelled before a replacement is queued;
+each attempt retains its own evidence. Obsolete or already sent messages cannot
+be retried. No artwork bytes, public access tokens or external tracking pixels
+are included. Links use configured `web.base.url`, with authenticated access.
+
+Only activities belonging to the notification service are completed by workflow
+events. Unrelated activities remain open. Customer decisions are preserved if
+mail queueing fails. Committed-file integrity failures use a separate transaction
+for failure evidence, a manager notification and an investigation activity; the
+failed business transaction is never committed. An advisory lock deduplicates
+repeated incidents for a version. Uncommitted uploads have safe operational-log
+evidence because another transaction cannot reference their uncommitted records.
+
+Three uncached A4 QWeb reports provide approval certificates, production release
+evidence and internal revision history. Future decisions capture artwork title
+and sales order snapshots, and releases capture the releasing person's name.
+Pre-existing records are preserved; missing historical fields display explicit
+unavailable labels. Certificates record historical approval and do not authorize
+production or constitute qualified digital signatures. Renderer entry points and
+QWeb value providers authorize every requested record, including batches, HTML,
+PDF and generic report URLs. Portal certificates require current reviewer
+authorization. Production release reports require an authorized manufacturing
+binding. Portal customers cannot retrieve internal history or production reports.
+
+Notifications, attempt history, searchable audit categories and proof smart
+buttons provide backend follow-up. No premium dashboard or release ZIP is added.
+Phase 4 verification uses ORM, CLI and real HTTP requests. Generated PDF pages
+are inspected as local documents; application browser/CSS/responsive rendering
+is a separate, unverified check. See `.test/PHASE4_REPORT.md` for the final
+verification outcome, counts, traceability and limitations.
