@@ -4,7 +4,7 @@
     'summary': 'Private artwork files, immutable submissions and version history',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
-    'website': 'mailto:pat elyash.gokul@gmail.com'.replace(' ', ''),
+    'website': 'mailto:patelyash.gokul@gmail.com',
     'category': 'Sales',
     'license': 'OPL-1',
     'price': 149.0,
@@ -20,3 +20,4 @@
     'application': True,
     'installable': True,
 }
+

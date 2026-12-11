@@ -130,7 +130,8 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
             self.upload(self.proof(), file_data=False)
 
     def test_t17_oversized(self):
-        self.company_a.with_user(self.users['manager']).with_context(allowed_company_ids=[self.company_a.id]).write({'artwork_max_file_mb': 1})
+        self.as_role('gt.artwork.configuration.wizard').create({
+            'company_id': self.company_a.id, 'max_file_mb': 1, 'turnaround_days': 3}).action_save()
         with self.assertRaises(ValidationError):
             self.upload(self.proof(), file_data=BinaryBytes(b'X' * (1024 * 1024 + 1)))
 
