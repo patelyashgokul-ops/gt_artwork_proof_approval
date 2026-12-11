@@ -26,3 +26,8 @@ gt_binding_manager,Binding manager,gt.artwork.production.binding,group_manager,r
 gt_hold_manager,Hold manager,gt.artwork.production.hold,group_manager,r,
 gt_resolution_manager,Hold resolution manager,gt.artwork.hold.resolution,group_manager,r,
 gt_operation_manager,Artwork operation manager,gt.artwork.operation.wizard,group_manager,crud,
+gt_notification_manager,Artwork notifications manager,gt.artwork.notification,group_manager,r,""
+gt_notification_user,Artwork notifications user,gt.artwork.notification,group_user,r,"[('proof_id.responsible_id', '=', user.id)]"
+gt_notification_designer,Artwork notifications designer,gt.artwork.notification,group_designer,r,"[('proof_id.designer_id', '=', user.id)]"
+gt_notification_production,Artwork notifications production,gt.artwork.notification,group_production,r,"[('recipient_user_id', '=', user.id)]"
+gt_notification_policy_manager,Artwork notification policy,gt.artwork.notification.policy,group_manager,crud,

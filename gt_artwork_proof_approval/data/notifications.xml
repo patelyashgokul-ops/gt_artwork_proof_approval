@@ -1,0 +1,265 @@
+<odoo><data noupdate="1">
+<record id="mail_review_invitation" model="mail.template">
+      <field name="name">Artwork: Review Invitation</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Review Invitation: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Review Invitation</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Please sign in to review this exact artwork version and approve it or request corrections.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_review_reminder" model="mail.template">
+      <field name="name">Artwork: Review Reminder</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Review Reminder: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Review Reminder</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Your artwork approval deadline is approaching. Please review the submitted version.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_overdue_reminder" model="mail.template">
+      <field name="name">Artwork: Overdue Reminder</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Overdue Reminder: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Overdue Reminder</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Artwork approval is overdue. Please review the submitted version or request corrections.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_manager_escalation" model="mail.template">
+      <field name="name">Artwork: Manager Escalation</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Manager Escalation: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Manager Escalation</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Approval is overdue. Contact the authorized customer reviewer and follow up on the deadline.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_correction_requested" model="mail.template">
+      <field name="name">Artwork: Correction Requested</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Correction Requested: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Correction Requested</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>The customer requested corrections. Review the correction reason and prepare a replacement version for fresh approval.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_artwork_approved" model="mail.template">
+      <field name="name">Artwork: Artwork Approved</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Artwork Approved: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Artwork Approved</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Customer approval has been received. Production release is still required unless an authorized release has already occurred. Manufacturing readiness must be validated separately.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_production_released" model="mail.template">
+      <field name="name">Artwork: Production Released</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Production Released: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Production Released</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>An authorized artwork release has been recorded. Validate current manufacturing readiness, conflicts and holds before starting production.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_revision_requested" model="mail.template">
+      <field name="name">Artwork: Revision Requested</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Revision Requested: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Revision Requested</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Artwork revision or release replacement requires follow-up. Revalidate the effective release and manufacturing readiness before continuing production.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_production_hold" model="mail.template">
+      <field name="name">Artwork: Production Hold</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Production Hold: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Production Hold</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Production is on hold. Resolve the recorded reason and validate readiness before continuing.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_hold_resolved" model="mail.template">
+      <field name="name">Artwork: Hold Resolved</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">Hold Resolved: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>Hold Resolved</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>A production hold has been resolved. All other readiness controls still apply.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="mail_file_integrity_failure" model="mail.template">
+      <field name="name">Artwork: File Integrity Failure</field>
+      <field name="model_id" ref="model_gt_artwork_notification"/>
+      <field name="subject">File Integrity Failure: {{ object.proof_id.name }}</field>
+      <field name="email_from">{{ object.company_id.partner_id.email_formatted or user.email_formatted }}</field>
+      <field name="email_to">{{ object.recipient_email_snapshot }}</field>
+      <field name="lang">{{ object.recipient_partner_id.lang }}</field>
+      <field name="auto_delete" eval="False"/>
+      <field name="body_html" type="html"><div style="font-family:Arial,sans-serif;color:#243247;max-width:640px;margin:auto">
+        <div style="border-bottom:3px solid #254f70;padding:16px 0"><strong t-out="object.company_id.name"/></div>
+        <h2>File Integrity Failure</h2><p>Hello <t t-out="object.recipient_partner_id.name"/>,</p>
+        <p>Artwork integrity validation failed. Production and file retrieval are blocked. Investigate the stored file without replacing its historical checksum.</p>
+        <table style="width:100%;background:#f5f7fa;padding:12px">
+          <tr><td>Customer</td><td t-out="object.proof_id.partner_id.name"/></tr>
+          <tr><td>Artwork</td><td><t t-out="object.proof_id.name"/> - <t t-out="object.proof_id.artwork_title"/></td></tr>
+          <tr><td>Version / Cycle</td><td><t t-out="object.version_id.name"/> / <t t-out="object.approval_cycle"/></td></tr>
+          <tr><td>Approval deadline</td><td t-out="object.proof_id.review_deadline"/></tr>
+        </table>
+        <p style="white-space:pre-wrap" t-out="object.message_snapshot"/>
+        <p t-if="object.release_id">Release: <t t-out="object.release_id.name"/>. Recorded at <t t-out="object.release_id.released_at"/> UTC.</p>
+        <p t-if="object.production_id">Manufacturing: <t t-out="object.production_id.name"/></p>
+        <p><a t-att-href="object._review_url()" style="color:#254f70">Open authorized artwork record</a></p>
+        <p style="font-size:12px;color:#536477">Sign-in and current authorization are required. This message contains no artwork attachment.</p>
+      </div></field></record>
+<record id="cron_artwork_notifications" model="ir.cron">
+  <field name="name">Artwork: approval reminders and notification maintenance</field>
+  <field name="model_id" ref="model_gt_artwork_notification"/><field name="state">code</field>
+  <field name="code">model._cron_process()</field><field name="interval_number">1</field>
+  <field name="interval_type">hours</field><field name="active" eval="True"/>
+</record></data></odoo>

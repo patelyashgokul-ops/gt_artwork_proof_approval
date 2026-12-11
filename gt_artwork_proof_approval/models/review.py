@@ -30,7 +30,8 @@ class ArtworkReview(models.Model):
     customer_organization_id = fields.Many2one(related='partner_id.commercial_partner_id', string='Customer Organization')
     review_requested_at = fields.Datetime(readonly=True, copy=False)
     review_requested_by = fields.Many2one('res.users', readonly=True, copy=False, ondelete='restrict')
-    review_deadline = fields.Date(default=lambda s: fields.Date.context_today(s) + timedelta(days=3))
+    review_deadline = fields.Date(default=lambda s: s.env.company._artwork_today() + timedelta(
+        days=s.env.company.sudo().gt_artwork_default_approval_days))
     last_customer_response_at = fields.Datetime(readonly=True, copy=False)
     approval_cycle = fields.Integer(default=0, readonly=True, copy=False)
     approval_ids = fields.One2many('gt.artwork.approval', 'proof_id', readonly=True)
@@ -180,7 +181,7 @@ class ArtworkReview(models.Model):
             if not self.partner_id.active:
                 raise ValidationError('An active customer is required.')
             self._check_reviewers()
-            if not self.review_deadline or self.review_deadline < fields.Date.context_today(self):
+            if not self.review_deadline or self.review_deadline < self.company_id._artwork_today():
                 raise ValidationError('A review deadline today or later is required.')
             self._check_company()
             self._check_relations()
@@ -206,17 +207,13 @@ class ArtworkReview(models.Model):
         now = fields.Datetime.now()
         if resend and self.last_invitation_at and now - self.last_invitation_at < timedelta(minutes=5):
             return False
+        service = self.env['gt.artwork.notification']
         mails = self.env['mail.mail'].sudo().browse()
-        for partner in self.reviewer_partner_ids:
-            if not partner.email:
-                raise ValidationError('Each authorized reviewer requires an email address.')
-            body = Markup('<p>{} — {} — {}</p><p>Review deadline: {}</p><p><a href="{}">Review artwork</a></p>'
-                          '<p>Sign in to approve this exact version or request changes.</p>').format(
-                self.name, self.artwork_title, self.current_version_id.name, self.review_deadline,
-                self.get_base_url() + f'/my/artwork/{self.id}')
-            mails |= self.env['mail.mail'].with_context({}).sudo().create({'subject': f'Artwork review: {self.name}',
-                'body_html': body, 'email_to': partner.email, 'email_from': self.company_id.partner_id.email_formatted
-                    or self.env.user.email_formatted, 'auto_delete': False})
+        occurrence = len(service.sudo().search([('proof_id', '=', self.id), ('company_id', '=', self.company_id.id),
+            ('approval_cycle', '=', self.approval_cycle), ('notification_type', '=', 'review_invitation')])) if resend else 0
+        for user in service._review_users(self):
+            notification = service._schedule(self, 'review_invitation', user, occurrence=occurrence)
+            mails |= notification.mail_id
         super(ArtworkProof, self.sudo()).write({'invitation_mail_ids': [(4, m.id) for m in mails], 'last_invitation_at': now})
         self.env['gt.artwork.event']._record_event(self, 'invitation_resent' if resend else 'invitation_queued',
             'Review email queued. Delivery is not confirmed.', self.current_version_id)
@@ -268,6 +265,7 @@ class ArtworkReview(models.Model):
                     'approver_email_snapshot': actor.partner_id.email or '',
                     'customer_name_snapshot': proof.partner_id.commercial_partner_id.name,
                     'proof_reference_snapshot': proof.name, 'product_name_snapshot': proof.product_id.display_name or proof.artwork_title,
+                    'artwork_title_snapshot': proof.artwork_title, 'sale_order_reference_snapshot': proof.sale_order_id.name,
                     'artwork_version_snapshot': version.name, 'file_name_snapshot': version.file_name,
                     'file_mimetype_snapshot': version.file_mimetype, 'file_size_snapshot': version.file_size,
                     'file_checksum_snapshot': version.file_checksum, 'decision_datetime': now,
@@ -278,14 +276,9 @@ class ArtworkReview(models.Model):
                 updated = {'state': operation}
                 if operation == 'approved':
                     updated.update(approved_version_id=version.id, last_approved_version_id=version.id)
-                    proof.activity_feedback(['mail.mail_activity_data_todo'])
                 else:
                     self.env['gt.artwork.comment']._record_comment(proof, version, note, 'correction')
                 super(ArtworkProof, proof).write(updated)
-                recipient = proof.responsible_id if operation == 'approved' else proof.designer_id or proof.responsible_id
-                proof.activity_schedule('mail.mail_activity_data_todo', user_id=recipient.id,
-                    summary='Artwork approved' if operation == 'approved' else 'Artwork corrections requested',
-                    note=escape(note) if note else 'Customer approved the exact submitted artwork.')
                 event = 'artwork_approved' if operation == 'approved' else 'changes_requested'
             super(ArtworkProof, proof).write({'last_customer_response_at': now})
             audit = self.env['gt.artwork.event']._record_event(proof, event, 'Authenticated customer response recorded.',

@@ -1,0 +1,330 @@
+"""Durable communication evidence. Private methods are never RPC entry points."""
+import hashlib
+import logging
+from datetime import timedelta
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+
+_logger = logging.getLogger(__name__)
+CUSTOMER = ('review_invitation', 'review_reminder', 'overdue_reminder')
+TYPES = CUSTOMER + ('manager_escalation', 'correction_requested', 'artwork_approved',
+    'production_released', 'revision_requested', 'production_hold', 'hold_resolved', 'file_integrity_failure')
+
+
+class Notification(models.Model):
+    _name = 'gt.artwork.notification'
+    _description = 'Artwork Notification Evidence'
+    _order = 'scheduled_at desc, id desc'
+    _check_company_auto = True
+
+    name = fields.Char(required=True)
+    proof_id = fields.Many2one('gt.artwork.proof', required=True, ondelete='restrict', check_company=True, index=True)
+    version_id = fields.Many2one('gt.artwork.version', ondelete='restrict', check_company=True)
+    company_id = fields.Many2one('res.company', required=True, index=True)
+    approval_cycle = fields.Integer(required=True)
+    release_id = fields.Many2one('gt.artwork.release', ondelete='restrict', check_company=True)
+    production_id = fields.Many2one('mrp.production', ondelete='restrict', check_company=True)
+    event_id = fields.Many2one('gt.artwork.event', ondelete='restrict', check_company=True)
+    notification_type = fields.Selection([(x, x.replace('_', ' ').title()) for x in TYPES], required=True)
+    recipient_partner_id = fields.Many2one('res.partner', ondelete='restrict')
+    recipient_user_id = fields.Many2one('res.users', ondelete='restrict')
+    recipient_email_snapshot = fields.Char()
+    scheduled_at = fields.Datetime(required=True)
+    queued_at = fields.Datetime()
+    sent_at = fields.Datetime(help='Accepted by configured mail transport; not proof of delivery or reading.')
+    failed_at = fields.Datetime()
+    state = fields.Selection([(x, x.title()) for x in ('pending', 'queued', 'sent', 'failed', 'skipped', 'cancelled')], required=True, default='pending', index=True)
+    attempt_count = fields.Integer(default=0)
+    next_retry_at = fields.Datetime()
+    failure_reason = fields.Text()
+    mail_id = fields.Many2one('mail.mail', ondelete='set null')
+    activity_id = fields.Many2one('mail.activity', ondelete='set null')
+    deduplication_key = fields.Char(required=True, index=True)
+    message_snapshot = fields.Text()
+    occurrence = fields.Integer(default=0)
+
+    _key_unique = models.Constraint('UNIQUE(deduplication_key)', 'This artwork notification already exists.')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        raise AccessError('Notifications require a controlled artwork operation.')
+
+    def write(self, vals):
+        # Foreign-key set-null on mail/activity cleanup is performed by PostgreSQL.
+        raise AccessError('Notification evidence cannot be edited manually.')
+
+    def unlink(self):
+        raise AccessError('Notification history cannot be deleted.')
+
+    def copy(self, default=None):
+        raise AccessError('Notification evidence cannot be copied.')
+
+    def _update(self, values):
+        return super(Notification, self.sudo()).write(values)
+
+    def _relevant(self):
+        self.ensure_one()
+        p, user = self.proof_id.sudo(), self.recipient_user_id.sudo()
+        if (not user.active or not user.partner_id.active or p.company_id not in user.company_ids
+                or (user.partner_id.company_id and user.partner_id.company_id != p.company_id)):
+            return False
+        if self.notification_type in CUSTOMER:
+            return (p.active and p.state == 'in_review' and p.current_version_id == self.version_id
+                and self.version_id.state == 'submitted' and p.approval_cycle == self.approval_cycle
+                and self.version_id.approval_cycle == self.approval_cycle
+                and user.share and user.has_group('base.group_portal')
+                and user.partner_id in p.reviewer_partner_ids
+                and user.partner_id.commercial_partner_id == p.partner_id.commercial_partner_id
+                and not p.approval_ids.filtered(lambda a: a.approval_cycle == self.approval_cycle))
+        if user.share:
+            return False
+        try:
+            p.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
+            if self.production_id:
+                self.production_id.with_user(user).with_context(allowed_company_ids=[p.company_id.id]).check_access('read')
+        except AccessError:
+            return False
+        if self.notification_type == 'manager_escalation':
+            return p.state == 'in_review' and p.approval_cycle == self.approval_cycle
+        if self.notification_type == 'correction_requested':
+            return p.state == 'changes_requested' and p.approval_cycle == self.approval_cycle
+        if self.notification_type == 'artwork_approved':
+            return p.state in ('approved', 'released') and p.approval_cycle == self.approval_cycle
+        if self.notification_type == 'production_released':
+            return bool(self.release_id.effective)
+        return True  # Historical revision/hold/integrity warnings remain meaningful.
+
+    def _queue(self):
+        self.ensure_one()
+        if self.state not in ('pending', 'failed', 'skipped'):
+            return
+        if not self._relevant():
+            self._update({'state': 'cancelled', 'failure_reason': 'Recipient authorization or workflow is obsolete.'})
+            return
+        partner = self.recipient_partner_id.sudo()
+        if not partner.email:
+            self._update({'state': 'skipped', 'failure_reason': 'Recipient has no email address.'})
+            return
+        now = fields.Datetime.now()
+        self._update({'attempt_count': self.attempt_count + 1, 'recipient_email_snapshot': partner.email})
+        template = self.env.ref('gt_artwork_proof_approval.mail_' + self.notification_type, raise_if_not_found=False)
+        try:
+            with self.env.cr.savepoint():
+                if not template:
+                    raise UserError('Artwork notification template is missing.')
+                # Never force-send or attach artwork. This transaction only queues mail.
+                mail_id = template.sudo().with_context(lang=partner.lang or 'en_US').send_mail(self.id,
+                    force_send=False, email_values={'email_to': partner.email, 'recipient_ids': [(5,)],
+                        'auto_delete': False, 'attachment_ids': [(5,)]})
+                self._update({'mail_id': mail_id, 'state': 'queued', 'queued_at': now,
+                    'failure_reason': False, 'next_retry_at': False})
+        except Exception as exc:
+            # Database concurrency errors must reach Odoo's transaction retry layer.
+            import psycopg2
+            if isinstance(exc, psycopg2.Error):
+                raise
+            _logger.warning('Artwork notification queue failure id=%s category=%s', self.id, type(exc).__name__)
+            self._update({'state': 'failed', 'failed_at': now,
+                'failure_reason': 'Email queue configuration or rendering failure. Contact an administrator.',
+                'next_retry_at': now + timedelta(minutes=15 * max(1, self.attempt_count))})
+
+    @api.model
+    def _schedule(self, proof, kind, user, version=None, event=None, occurrence=0, activity=False):
+        proof.ensure_one()
+        # Caller owns the proof lock. Integrity reporting uses a separate advisory lock.
+        version = version or proof.current_version_id
+        identity = (proof.id, proof.approval_cycle, version.id, kind, user.id, occurrence,
+                    event.id if event else 0, proof.release_id.id)
+        key = hashlib.sha256(repr(identity).encode()).hexdigest()
+        existing = self.sudo().search([('company_id', '=', proof.company_id.id), ('deduplication_key', '=', key)], limit=1)
+        if existing:
+            return existing
+        record = super(Notification, self.with_context({}).sudo()).create({
+            'name': f'{proof.name}: {kind.replace("_", " ")}', 'proof_id': proof.id,
+            'company_id': proof.company_id.id, 'version_id': version.id,
+            'approval_cycle': proof.approval_cycle, 'notification_type': kind,
+            'recipient_user_id': user.id, 'recipient_partner_id': user.partner_id.id,
+            'recipient_email_snapshot': user.partner_id.email, 'scheduled_at': fields.Datetime.now(),
+            'deduplication_key': key, 'release_id': proof.release_id.id,
+            'production_id': event.production_id.id if event else False, 'event_id': event.id if event else False,
+            'message_snapshot': event.description if event else 'Please review the artwork approval deadline.',
+            'occurrence': occurrence})
+        if activity and record._relevant():
+            item = proof.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
+                'mail.mail_activity_data_todo', user_id=user.id, summary=record.name,
+                note='Artwork follow-up required. Open the artwork record for the authorized details.')
+            record._update({'activity_id': item.id})
+        record._queue()
+        self.env['gt.artwork.event']._record_event(proof, 'notification_scheduled',
+            f'Notification #{record.id} scheduled: {kind}. Transport delivery is not confirmed.', version)
+        return record
+
+    @api.model
+    def _review_users(self, proof):
+        return self.env['res.users'].sudo().search([('active', '=', True), ('share', '=', True),
+            ('partner_id', 'in', proof.reviewer_partner_ids.ids), ('company_ids', 'in', proof.company_id.id),
+            ('group_ids', 'in', self.env.ref('base.group_portal').id)], order='id')
+
+    @api.model
+    def _manager(self, proof):
+        user = proof.company_id.sudo().gt_artwork_manager_id
+        if not user:
+            user = proof.responsible_id
+        if not user.has_group('gt_artwork_proof_approval.group_manager'):
+            user = self.env['res.users'].sudo().search([('active', '=', True), ('share', '=', False),
+                ('company_ids', 'in', proof.company_id.id),
+                ('group_ids', 'in', self.env.ref('gt_artwork_proof_approval.group_manager').id)], order='id', limit=1)
+        return user
+
+    @api.model
+    def _close_activities(self, proof, kinds):
+        records = self.sudo().search([('company_id', '=', proof.company_id.id), ('proof_id', '=', proof.id),
+            ('notification_type', 'in', kinds), ('activity_id', '!=', False)])
+        records.activity_id.action_feedback(feedback='Artwork workflow follow-up completed.')
+
+    @api.model
+    def _cancel_obsolete(self, proof):
+        for record in self.sudo().search([('company_id', '=', proof.company_id.id), ('proof_id', '=', proof.id),
+                                         ('state', 'in', ['pending', 'queued', 'failed', 'skipped'])]):
+            if not record._relevant():
+                if record.mail_id.state == 'outgoing':
+                    record.mail_id.sudo().write({'state': 'cancel'})
+                record._update({'state': 'cancelled', 'failure_reason': 'Workflow or recipient authorization is obsolete.'})
+
+    @api.model
+    def _on_event(self, event):
+        p = event.proof_id
+        mapping = {'changes_requested': 'correction_requested', 'artwork_approved': 'artwork_approved',
+            'release_created': 'production_released', 'revision_requested': 'revision_requested',
+            'release_revoked': 'revision_requested', 'manufacturing_artwork_rebound': 'revision_requested',
+            'production_hold_created': 'production_hold', 'production_hold_resolved': 'hold_resolved'}
+        if event.event_type in ('artwork_approved', 'changes_requested', 'proof_cancelled', 'revision_requested'):
+            self._close_activities(p, ['manager_escalation'])
+        if event.event_type == 'version_submitted':
+            self._close_activities(p, ['correction_requested'])
+        if event.event_type == 'release_created':
+            self._close_activities(p, ['artwork_approved'])
+        self._cancel_obsolete(p)
+        kind = mapping.get(event.event_type)
+        if not kind:
+            return
+        policy = {'correction_requested': 'correction', 'artwork_approved': 'approval',
+            'production_released': 'release', 'revision_requested': 'revision',
+            'production_hold': 'revision', 'hold_resolved': 'revision'}[kind]
+        if not p.company_id.sudo()['gt_artwork_notify_on_' + policy]:
+            return
+        users = self._manager(p)
+        if kind == 'correction_requested':
+            users = p.designer_id or p.responsible_id
+        if event.production_id:
+            users |= event.production_id.user_id
+        elif kind in ('production_released', 'revision_requested'):
+            jobs = self.env['mrp.production'].sudo().search([('company_id', '=', p.company_id.id), ('gt_artwork_proof_id', '=', p.id)])
+            users |= jobs.user_id
+        for user in users:
+            self._schedule(p, kind, user, version=event.version_id, event=event,
+                           activity=kind in ('correction_requested', 'artwork_approved'))
+
+    @api.model
+    def _cron_process(self, limit=100):
+        # Each company receives its own context. Bound work; rotate via write_date.
+        for company in self.env['res.company'].sudo().search([]):
+            service = self.sudo().with_context(allowed_company_ids=[company.id]).with_company(company)
+            proofs = service.env['gt.artwork.proof'].search([
+                ('company_id', '=', company.id), ('state', '=', 'in_review')], order='write_date, id', limit=limit)
+            for proof in proofs:
+                proof._lock()
+                if proof.state != 'in_review' or proof.current_version_id.state != 'submitted' or not proof.review_deadline:
+                    continue
+                today = company._artwork_today()
+                days = (today - proof.review_deadline).days
+                users = service._review_users(proof)
+                for user in users:
+                    if company.gt_artwork_reminder_enabled and -company.gt_artwork_reminder_before_days <= days <= 0:
+                        service._schedule(proof, 'review_reminder', user)
+                    elif company.gt_artwork_overdue_reminder_enabled and days > 0:
+                        previous = service.search([('company_id', '=', company.id), ('proof_id', '=', proof.id),
+                            ('approval_cycle', '=', proof.approval_cycle), ('version_id', '=', proof.current_version_id.id),
+                            ('recipient_user_id', '=', user.id), ('notification_type', '=', 'overdue_reminder')], order='scheduled_at desc, id desc')
+                        if len(previous) >= company.gt_artwork_max_overdue_reminders:
+                            continue
+                        if previous and (today - company._artwork_today(previous[0].scheduled_at)).days < company.gt_artwork_overdue_interval_days:
+                            continue
+                        service._schedule(proof, 'overdue_reminder', user, occurrence=len(previous) + 1)
+                if users and company.gt_artwork_manager_escalation_enabled and days >= company.gt_artwork_escalation_after_days and days > 0:
+                    manager = service._manager(proof)
+                    if manager:
+                        service._schedule(proof, 'manager_escalation', manager, activity=True)
+                # A rotating cursor using write_date avoids starvation after the first batch.
+                from .artwork import ArtworkProof
+                super(ArtworkProof, proof).write({'write_date': fields.Datetime.now()})
+            obsolete = service.search([('company_id', '=', company.id), ('state', 'in', ['pending', 'queued'])], limit=limit)
+            for record in obsolete:
+                record.proof_id._lock()
+                service._cancel_obsolete(record.proof_id)
+                record._sync_transport()
+
+    def _sync_transport(self):
+        for record in self.sudo():
+            mail = record.mail_id
+            if record.state != 'queued' or not mail:
+                continue
+            values = {}
+            if mail.state == 'sent':
+                values = {'state': 'sent', 'sent_at': fields.Datetime.now(), 'failure_reason': False}
+            elif mail.state == 'exception':
+                values = {'state': 'failed', 'failed_at': fields.Datetime.now(),
+                    'failure_reason': 'Mail transport reported a failure. Review the protected Odoo mail queue.',
+                    'next_retry_at': fields.Datetime.now() + timedelta(minutes=15 * max(1, record.attempt_count))}
+            elif mail.state == 'cancel':
+                values = {'state': 'cancelled', 'failure_reason': 'Mail queue entry cancelled.'}
+            if values:
+                record._update(values)
+                if values['state'] == 'failed':
+                    self.env['gt.artwork.event']._record_event(record.proof_id, 'notification_failed',
+                        f'Notification #{record.id}: mail transport failure.', record.version_id)
+
+    def action_retry(self):
+        if not self.env.user.has_group('gt_artwork_proof_approval.group_manager'):
+            raise AccessError('Only Artwork Managers may retry notifications.')
+        self.check_access('read')
+        for record in self:
+            record.proof_id._lock()
+            record.invalidate_recordset()
+            if record.state not in ('failed', 'skipped') or not record._relevant():
+                raise UserError('This notification is not eligible for retry.')
+            if record.attempt_count >= 4:
+                raise UserError('Three retries exhausted. Administrator review is required.')
+            if record.next_retry_at and record.next_retry_at > fields.Datetime.now():
+                raise UserError('Wait until the next retry time.')
+            if record.mail_id:
+                if record.mail_id.state == 'sent':
+                    raise UserError('Already sent to mail transport.')
+                record.mail_id.sudo().write({'state': 'cancel'})
+            record._queue()
+        return True
+
+    def _review_url(self):
+        self.ensure_one()
+        base = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
+        return base + (f'/my/artwork/{self.proof_id.id}' if self.notification_type in CUSTOMER
+                       else f'/odoo/gt.artwork.proof/{self.proof_id.id}')
+
+
+class Mail(models.Model):
+    _inherit = 'mail.mail'
+
+    def write(self, vals):
+        result = super().write(vals)
+        if 'state' in vals:
+            self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])._sync_transport()
+        return result
+
+    def unlink(self):
+        records = self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])
+        records._sync_transport()
+        for record in records.filtered(lambda n: n.state == 'queued'):
+            record._update({'state': 'failed', 'failed_at': fields.Datetime.now(),
+                'failure_reason': 'Mail queue entry removed before confirmed transport processing.'})
+        return super().unlink()

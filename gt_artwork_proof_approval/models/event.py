@@ -18,7 +18,26 @@ class ArtworkEvent(models.Model):
         'approval_cycle_opened', 'file_integrity_failure', 'sales_artwork_required', 'sales_artwork_linked',
         'release_created', 'release_revoked', 'manufacturing_artwork_bound', 'manufacturing_artwork_rebound',
         'manufacturing_gate_blocked', 'production_hold_created', 'production_hold_resolved',
-        'revision_impact_reviewed', 'released_artwork_downloaded', 'manufacturing_integrity_failure')], required=True)
+        'revision_impact_reviewed', 'released_artwork_downloaded', 'manufacturing_integrity_failure',
+        'notification_scheduled', 'notification_failed', 'report_downloaded')], required=True)
+    name = fields.Char(compute='_compute_reference')
+    customer_id = fields.Many2one(related='proof_id.partner_id', store=True)
+    approval_cycle = fields.Integer()
+    category = fields.Char(compute='_compute_category', store=True, index=True)
+
+    def _compute_reference(self):
+        for event in self:
+            event.name = f'AE-{event.id:08d}'
+
+    @api.depends('event_type')
+    def _compute_category(self):
+        for event in self:
+            kind = event.event_type
+            event.category = ('notification' if kind.startswith(('notification_', 'invitation_')) else
+                'manufacturing' if kind.startswith(('manufacturing_', 'production_', 'released_')) else
+                'release' if kind.startswith('release_') else
+                'customer' if kind.startswith(('customer_', 'reviewer_', 'review_', 'artwork_approved', 'changes_')) else
+                'integrity' if 'integrity' in kind else 'report' if kind == 'report_downloaded' else 'artwork')
     event_datetime = fields.Datetime(required=True)
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     description = fields.Char(required=True)
@@ -48,7 +67,7 @@ class ArtworkEvent(models.Model):
         if version and version.proof_id != proof:
             raise AccessError('Audit version does not belong to proof.')
         # Private, server-only entry point. No context switch or public bypass flag.
-        return super(ArtworkEvent, self.with_context({}).sudo()).create({
+        event = super(ArtworkEvent, self.with_context({}).sudo()).create({
             'proof_id': proof.id, 'version_id': version.id if version else False,
             'company_id': proof.company_id.id, 'event_type': event_type,
             'event_datetime': fields.Datetime.now(), 'user_id': self.env.uid,
@@ -57,4 +76,8 @@ class ArtworkEvent(models.Model):
             'release_id': proof.release_id.id, 'production_id': production.id if production else False,
             'workorder_id': workorder.id if workorder else False,
             'decision_id': proof.release_id.approval_id.id,
+            'approval_cycle': version.approval_cycle if version and version.approval_cycle else proof.approval_cycle,
         })
+        if event_type not in ('notification_scheduled', 'notification_failed', 'report_downloaded'):
+            self.env['gt.artwork.notification']._on_event(event)
+        return event

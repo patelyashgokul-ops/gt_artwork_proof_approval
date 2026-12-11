@@ -1,0 +1,119 @@
+"""Authorization is enforced at renderer entry and again in QWeb value providers."""
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+
+PREFIX = 'gt_artwork_proof_approval.'
+REPORTS = {'approval_certificate': 'gt.artwork.approval',
+           'production_release': 'gt.artwork.release', 'revision_history': 'gt.artwork.proof'}
+
+
+def authorized(env, kind, ids):
+    if not ids or not isinstance(ids, (list, tuple)) or len(ids) > 100:
+        raise AccessError('Select between one and 100 authorized artwork documents.')
+    user = env.user
+    if user._is_public() or not user.active:
+        raise AccessError('Artwork document unavailable.')
+    docs = env[REPORTS[kind]].sudo().browse(ids).exists()
+    if len(docs) != len(set(ids)):
+        raise AccessError('Artwork document unavailable.')
+    for doc in docs:
+        proof = doc if kind == 'revision_history' else doc.proof_id
+        if doc.company_id not in user.company_ids or doc.company_id not in env.companies:
+            raise AccessError('Artwork document unavailable.')
+        if user.share:
+            if kind != 'approval_certificate':
+                raise AccessError('Artwork document unavailable.')
+            env['gt.artwork.proof']._portal_proof(proof.id)
+        elif kind == 'production_release' and user.has_group(PREFIX + 'group_production') and not user.has_group(PREFIX + 'group_manager'):
+            # Production access derives from a readable, exact historical binding.
+            jobs = env['mrp.production'].search([('company_id', '=', doc.company_id.id),
+                                               ('gt_artwork_binding_id.release_id', '=', doc.id)])
+            if not jobs:
+                raise AccessError('No authorized manufacturing binding for this release.')
+        else:
+            proof.with_user(user).check_access('read')
+            doc.with_user(user).check_access('read')
+        if kind == 'approval_certificate' and doc.decision != 'approved':
+            raise UserError('Approval certificates require an approved customer decision.')
+    return docs
+
+
+class ReportGuard(models.Model):
+    _inherit = 'ir.actions.report'
+
+    def _artwork_guard(self, report_ref, ids):
+        report = self._get_report(report_ref)
+        if report.report_name.startswith(PREFIX):
+            kind = report.report_name[len(PREFIX):]
+            if kind in REPORTS:
+                authorized(self.env, kind, [ids] if isinstance(ids, int) else ids)
+
+    def _render_qweb_pdf(self, report_ref, res_ids=None, data=None):
+        self._artwork_guard(report_ref, res_ids)
+        return super()._render_qweb_pdf(report_ref, res_ids=res_ids, data=data)
+
+    def _render_qweb_html(self, report_ref, docids, data=None):
+        self._artwork_guard(report_ref, docids)
+        return super()._render_qweb_html(report_ref, docids, data=data)
+
+
+class Certificate(models.AbstractModel):
+    _name = 'report.gt_artwork_proof_approval.approval_certificate'
+    _description = 'Authorized Artwork Approval Certificate'
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        docs = authorized(self.env, 'approval_certificate', docids)
+        return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
+                'generated_at': fields.Datetime.now(), 'report_kind': 'approval_certificate'}
+
+
+class ProductionReport(models.AbstractModel):
+    _name = 'report.gt_artwork_proof_approval.production_release'
+    _description = 'Authorized Artwork Production Release Report'
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        docs = authorized(self.env, 'production_release', docids)
+        return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
+                'generated_at': fields.Datetime.now(), 'report_kind': 'production_release'}
+
+
+class HistoryReport(models.AbstractModel):
+    _name = 'report.gt_artwork_proof_approval.revision_history'
+    _description = 'Authorized Internal Artwork Revision History'
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        docs = authorized(self.env, 'revision_history', docids)
+        return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
+                'generated_at': fields.Datetime.now(), 'report_kind': 'revision_history'}
+
+
+class Proof(models.Model):
+    _inherit = 'gt.artwork.proof'
+
+    notification_ids = fields.One2many('gt.artwork.notification', 'proof_id', readonly=True)
+    notification_count = fields.Integer(compute='_compute_notification_count')
+
+    def _compute_notification_count(self):
+        for proof in self:
+            proof.notification_count = self.env['gt.artwork.notification'].search_count([('proof_id', '=', proof.id)])
+
+    def action_notifications(self):
+        self.ensure_one()
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'name': 'Notifications', 'res_model': 'gt.artwork.notification',
+                'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)]}
+
+    def action_audit_events(self):
+        self.ensure_one()
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'name': 'Audit Events', 'res_model': 'gt.artwork.event',
+                'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)]}
+
+    def action_certificates(self):
+        self.ensure_one()
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'name': 'Approval Certificates', 'res_model': 'gt.artwork.approval',
+                'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id), ('decision', '=', 'approved')]}

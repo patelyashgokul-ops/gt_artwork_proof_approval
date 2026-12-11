@@ -83,6 +83,8 @@ class ArtworkApproval(models.Model):
     approval_statement_snapshot = fields.Text(required=True)
     customer_note = fields.Text()
     correction_reason = fields.Text()
+    artwork_title_snapshot = fields.Char()
+    sale_order_reference_snapshot = fields.Char()
 
     _cycle_unique = models.Constraint('UNIQUE(proof_id, approval_cycle)', 'This review cycle already has a decision.')
     _cycle_positive = models.Constraint('CHECK(approval_cycle > 0)', 'A positive approval cycle is required.')
