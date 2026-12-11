@@ -10,9 +10,9 @@
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <div class="oe_button_box" name="button_box">
-                    <button type="object" name="action_review_records" context="{}" args="('gt.artwork.version',)" class="oe_stat_button" icon="fa-files-o"><field name="version_count" widget="statinfo" string="Versions"/></button>
-                    <button type="object" name="action_review_records" args="('gt.artwork.comment',)" class="oe_stat_button" icon="fa-comments"><field name="comment_count" widget="statinfo" string="Comments"/></button>
-                    <button type="object" name="action_review_records" args="('gt.artwork.approval',)" class="oe_stat_button" icon="fa-check"><field name="approval_count" widget="statinfo" string="Approvals"/></button>
+                    <button type="object" name="action_versions" class="oe_stat_button" icon="fa-files-o"><field name="version_count" widget="statinfo" string="Versions"/></button>
+                    <button type="object" name="action_comments" class="oe_stat_button" icon="fa-comments"><field name="comment_count" widget="statinfo" string="Comments"/></button>
+                    <button type="object" name="action_approvals" class="oe_stat_button" icon="fa-check"><field name="approval_count" widget="statinfo" string="Approvals"/></button>
                 </div>
             </xpath>
             <xpath expr="//notebook" position="inside">

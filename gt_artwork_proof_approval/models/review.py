@@ -296,3 +296,12 @@ class ArtworkReview(models.Model):
             raise AccessError('Unsupported artwork records.')
         return {'type': 'ir.actions.act_window', 'name': 'Artwork History', 'res_model': model,
                 'view_mode': 'list,form', 'domain': [('proof_id', '=', self.id)], 'context': {'create': False}}
+
+    def action_versions(self):
+        return self.action_review_records('gt.artwork.version')
+
+    def action_comments(self):
+        return self.action_review_records('gt.artwork.comment')
+
+    def action_approvals(self):
+        return self.action_review_records('gt.artwork.approval')

@@ -26,7 +26,7 @@ class ArtworkFixtures:
         super().setUpClass()
         cls.company_a = cls.env['res.company'].create({'name': 'Synthetic Artwork A'})
         cls.company_b = cls.env['res.company'].create({'name': 'Synthetic Artwork B'})
-        cls.customer_a = cls.env['res.partner'].create({'name': 'Synthetic Customer A', 'company_id': cls.company_a.id})
+        cls.customer_a = cls.env['res.partner'].create({'name': 'Synthetic Customer A', 'is_company': True, 'company_id': cls.company_a.id})
         cls.customer_b = cls.env['res.partner'].create({'name': 'Synthetic Customer B', 'company_id': cls.company_b.id})
         cls.customer_other = cls.env['res.partner'].create({'name': 'Synthetic Other Customer', 'company_id': cls.company_a.id})
         cls.users = {}
@@ -38,6 +38,7 @@ class ArtworkFixtures:
             company_id=cls.company_a.id, company_ids=[(6, 0, [cls.company_a.id])])
         cls.users['portal'] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_portal', groups='base.group_portal',
             company_id=cls.company_a.id, company_ids=[(6, 0, [cls.company_a.id])])
+        cls.users['portal'].partner_id.write({'parent_id': cls.customer_a.id, 'email': 'reviewer@example.test'})
         cls.users['public'] = cls.env.ref('base.public_user')
         cls.users['manager_b'] = new_test_user(cls.env, context={'no_reset_password': True}, login='artwork_test_manager_b',
             groups=MODULE + 'group_manager', company_id=cls.company_b.id,
@@ -65,6 +66,7 @@ class ArtworkFixtures:
 
     def proof(self, **extra):
         return self.as_role('gt.artwork.proof').create(dict({
+            'reviewer_partner_ids': [(6, 0, [self.users['portal'].partner_id.id])],
             'partner_id': self.customer_a.id, 'artwork_title': 'Synthetic packaging artwork',
             'responsible_id': self.users['user'].id, 'designer_id': self.users['designer'].id,
         }, **extra))

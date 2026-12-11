@@ -36,8 +36,12 @@ class TestArtworkConcurrency(TransactionCase):
             manager = new_test_user(env, login='artwork_race_' + suffix, groups=MODULE + 'group_manager', context={'no_reset_password': True},
                 company_id=company.id, company_ids=[(6, 0, [company.id])])
             customer = env['res.partner'].create({'name': 'Synthetic race customer ' + suffix, 'company_id': company.id})
+            portal = new_test_user(env, login='artwork_reviewer_' + suffix, groups='base.group_portal',
+                context={'no_reset_password': True}, company_id=company.id, company_ids=[(6, 0, [company.id])])
+            portal.partner_id.write({'parent_id': customer.id, 'email': 'race@example.test'})
             ctx = {'allowed_company_ids': [company.id]}
             proof = env['gt.artwork.proof'].with_user(manager).with_context(**ctx).create({
+                'reviewer_partner_ids': [(6, 0, [portal.partner_id.id])],
                 'partner_id': customer.id, 'artwork_title': 'Concurrent synthetic uploads'})
             uid, proof_id, company_id = manager.id, proof.id, company.id
             cr.commit()

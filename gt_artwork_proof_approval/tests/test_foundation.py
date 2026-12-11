@@ -15,12 +15,12 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
     def test_t01_installation(self):
         module = self.env['ir.module.module'].search([('name', '=', 'gt_artwork_proof_approval')])
         self.assertEqual(module.state, 'installed')
-        self.assertEqual(module.latest_version, '20.0.1.0.0')
+        self.assertEqual(module.latest_version, '20.0.2.0.0')
 
     def test_t02_request(self):
         proof = self.proof()
         self.assertEqual(proof.state, 'draft')
-        self.assertEqual(proof.event_ids.event_type, 'proof_created')
+        self.assertEqual(len(proof.event_ids.filtered(lambda e: e.event_type == 'proof_created')), 1)
         request = self.as_role('gt.artwork.proof', 'user').create({
             'partner_id': self.customer_a.id, 'artwork_title': 'Owned request'})
         self.assertEqual(request.responsible_id, self.users['user'])
