@@ -472,6 +472,11 @@ class Workorder(models.Model):
                 self.production_id._artwork_gate()
             if 'production_id' in values and any(p.gt_artwork_required for p in self.production_id):
                 raise AccessError('Artwork work orders cannot be moved between manufacturing orders.')
+            if values.get('production_id'):
+                destination = self.env['mrp.production'].browse(values['production_id'])
+                required = destination.gt_artwork_required or any(destination._artwork_sources().mapped('gt_artwork_required'))
+                if required and any(w.production_id != destination and (w.state in ('progress', 'done') or w.qty_produced or w.time_ids) for w in self):
+                    raise AccessError('Started work orders cannot be attached to artwork manufacturing orders.')
             return super().write(values)
 
 
@@ -497,6 +502,15 @@ class StockMove(models.Model):
             productions = self._artwork_productions()
             if {'raw_material_production_id', 'production_id'} & values.keys():
                 for move in self:
+                    changed = any(key in values and values[key] != move[key].id
+                                  for key in ('raw_material_production_id', 'production_id'))
+                    if changed and (move.picked or move.state == 'done'):
+                        targets = self.env['mrp.production'].browse([values[key] for key in
+                            ('raw_material_production_id', 'production_id') if values.get(key)])
+                        if any(p.gt_artwork_required or any(p._artwork_sources().mapped('gt_artwork_required')) for p in targets):
+                            raise AccessError('Picked or completed stock moves cannot be attached to artwork manufacturing orders.')
+            if {'raw_material_production_id', 'production_id'} & values.keys():
+                for move in self:
                     if any(p.gt_artwork_required for p in move._artwork_productions()) and any(
                             key in values and values[key] != move[key].id for key in ('raw_material_production_id', 'production_id')):
                         raise AccessError('Artwork manufacturing moves cannot be detached or reassigned.')
@@ -518,6 +532,12 @@ class StockMoveLine(models.Model):
 
     def write(self, values):
         with self.env.cr.savepoint():
+            if values.get('move_id'):
+                destination = self.env['stock.move'].browse(values['move_id'])
+                targets = destination._artwork_productions()
+                if any(p.gt_artwork_required or any(p._artwork_sources().mapped('gt_artwork_required')) for p in targets):
+                    if any(line.move_id != destination and (line.picked or line.move_id.state == 'done' or destination.state == 'done') for line in self):
+                        raise AccessError('Picked or completed stock move lines cannot be attached to artwork manufacturing orders.')
             if values.get('picked') or values.get('state') == 'done' or ('quantity' in values and any(self.mapped('picked'))):
                 self.move_id._artwork_productions()._artwork_gate()
             if {'move_id', 'product_id'} & values.keys():

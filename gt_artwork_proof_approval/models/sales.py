@@ -16,9 +16,11 @@ class ProductTemplate(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        for values in vals_list:
+        defaults = self.default_get(['gt_artwork_required', 'gt_artwork_instructions'])
+        prepared = [dict(defaults, **values) for values in vals_list]
+        for values in prepared:
             self._artwork_configuration_authority({k: v for k, v in values.items() if v})
-        return super().create(vals_list)
+        return super().create(prepared)
 
     def write(self, values):
         self._artwork_configuration_authority(values)

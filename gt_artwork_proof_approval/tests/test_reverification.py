@@ -37,3 +37,16 @@ class TestPhase3Reverification(ProductionFixtures, TransactionCase):
         with self.assertRaises((AccessError, UserError)):
             line.write({'move_id': target.move_finished_ids.id})
         self.assertEqual(line.move_id.production_id, original)
+
+    def test_started_workorder_cannot_be_attached_to_unapproved_job(self):
+        target = self.mo(self.sales())
+        original = self.mo(ordinary=True)
+        center = self.env['mrp.workcenter'].with_company(self.company_a).create({
+            'name': 'Synthetic reassignment check', 'company_id': self.company_a.id})
+        workorder = self.as_role('mrp.workorder').create({'name': 'Synthetic ordinary operation',
+            'production_id': original.id, 'workcenter_id': center.id})
+        workorder.button_start()
+        self.assertEqual(workorder.state, 'progress')
+        with self.assertRaises((AccessError, UserError)):
+            workorder.write({'production_id': target.id})
+        self.assertEqual(workorder.production_id, original)
