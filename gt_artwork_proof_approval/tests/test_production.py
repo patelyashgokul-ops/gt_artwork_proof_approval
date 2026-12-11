@@ -622,7 +622,9 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         warehouse.manufacture_to_resupply = True
         mto = self.env.ref('stock.route_warehouse0_mto').with_context(active_test=False)
         mto.active = True
-        self.product.sudo().write({'route_ids': [Command.set((mto | warehouse.manufacture_pull_id.route_id).ids)]})
+        routes = mto | warehouse.manufacture_pull_id.route_id
+        routes.product_selectable = True
+        self.product.sudo().write({'route_ids': [Command.set(routes.ids)]})
         order = self.sales(qty=2)
         order.write({'warehouse_id': warehouse.id})
         order.action_confirm()

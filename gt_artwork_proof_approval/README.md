@@ -1,10 +1,12 @@
-# Artwork Proof Approval — Phase 2
+# Artwork Proof Approval — Phase 3
 
-Odoo 20 Community addon by Golok Technology. Version 20.0.2.0.0,
+Odoo 20 Community addon by Golok Technology. Version 20.0.3.0.0,
 OPL-1, USD 149. Support: patelyash.gokul@gmail.com.
 
 Install from the custom addons path. Dependencies: mail, sale_management and
-portal; Python dependencies: Pillow and pypdf. Assign artwork roles explicitly.
+portal and sale_mrp (which brings mrp and sale_stock); Python dependencies:
+Pillow and pypdf. Assign artwork roles explicitly, together with the standard
+Sales, Manufacturing and Product permissions needed for each user's duties.
 
 ## Customer review
 
@@ -44,8 +46,9 @@ After approval, **Request New Revision** requires a reason and a new file with
 revision notes in one atomic wizard operation. It opens a new cycle, clears
 `approved_version_id` (effective approval), retains `last_approved_version_id`
 (historical approval), and preserves all previous evidence and bytes. Submission
-and fresh customer approval are mandatory. Released artwork cannot be reopened.
-No manufacturing authorization is implemented in this phase.
+and fresh customer approval are mandatory. Released artwork additionally requires
+confirmed manufacturing impact review; active or partially produced jobs must
+be resolved before opening a new cycle.
 
 ## Authorization and storage
 
@@ -108,6 +111,99 @@ and mobile widths; screenshots and results are retained under `.test/`. Backend
 CSS rendering, physical mobile devices and embedded PDF browser behavior are
 not claimed verified. Secure PDF downloads are verified through actual HTTP.
 
-Phase 3 retains production release, manufacturing snapshots and production
-eligibility enforcement. Reminder automation, certificates, dashboards and
-publication packaging remain outside this phase.
+## Sales and production authorization
+
+An Artwork Manager with standard product write access can configure **Artwork
+Required** and instructions on the product template. This defaults onto new
+sales lines and new manually created manufacturing orders. Product configuration
+changes never remove captured requirements. Confirmation or manufacturing
+creation locks the sales requirement. Customer, company, product and variant
+identity cannot change on artwork-linked lines; use a separate order/line.
+Quantity-only changes preserve approval. Copies retain the requirement but
+receive no proof, release or manufacturing binding.
+
+An Artwork User with standard sales write access can create missing proofs from
+one line or a whole order. The operation is serialized and idempotent. There is
+one effective proof per sales line; independently approved files require separate
+lines or independently managed proof requests. Cancelled proofs require a
+reasoned manager replacement; associated manufacturing requires separate
+resolution rather than silent replacement. Cancellation never erases evidence.
+
+Sales confirmation, manufacturing confirmation, planning and reservation are
+allowed before artwork approval. Actual execution requires current customer
+approval **and** manager release. **Release for Production** requires a note and
+explicit wizard confirmation, checks actual stored file bytes and immutable
+approval evidence, creates an immutable release, and changes approved → released.
+It never starts manufacturing or consumes stock. Repeating release returns the
+existing release after fresh validation.
+
+The shared readiness policy validates company, customer, exact product variant,
+sales demand, cycle, current version, approval, effective release, binding,
+holds and checksums. UI readiness is informational; protected operations perform
+fresh validation and parse/hash the exact stored bytes.
+
+Standard single-demand MTO manufacture is traced through `sale_mrp.sale_line_id`
+and typed downstream stock-move relationships. Origin text is never authority.
+Manual artwork manufacturing requires a manager to choose a compatible released
+proof and explicitly identify the intended customer. **Associate / Rebind
+Released Artwork** records immutable binding evidence. First authorized execution
+also binds an eligible single-demand job if no binding exists. Multiple sales
+demands fail closed, even if superficially similar; separate them using standard
+Odoo orders. Artwork MO merges are blocked. Multi-level, subcontracting, mixed
+demand and custom procurement routes are not certified by this addon; ambiguous
+or incompatible source/product associations block artwork execution.
+
+The gate covers MO start/completion, work order start/finish, physical ORM
+state/quantity writes, work-center productivity creation and manufacturing stock
+picked/completed operations. Reservations with unpicked quantities remain normal.
+Ordinary products and unrelated inventory keep standard Odoo behavior. Protected
+fields and evidence cannot be altered through imports/RPC or context flags.
+
+Production users additionally need standard access to the manufacturing order.
+They can see released reference/version/filename/checksum and approval/release
+dates on that order, and download its exact bound file. Every HTTP retrieval
+rechecks internal production role, MO access, company, binding, approval, release
+and actual byte integrity. They receive no generic proof, version, release or
+binding model access. Completed/cancelled jobs permit explicitly historical
+bound-artwork retrieval even after a new revision; it is not new-production
+authorization. Generic binary routes continue denying production-only users.
+
+## Revision, holds and backorders
+
+After release, **Request New Revision** shows affected job states and requires
+impact confirmation, a reason, new file and revision notes. Active/partially
+produced jobs block revision. Complete or cancel them using standard manufacturing
+resolution as appropriate; this addon never scraps, reverses or reworks stock.
+Completed/cancelled jobs retain their exact original bindings and quantities.
+Unstarted jobs receive immutable holds; the old release receives append-only
+revocation evidence. The new version needs fresh customer approval and release.
+Managers must explicitly rebind unstarted jobs and resolve their holds with
+reasons before execution. Original bindings and releases remain unchanged.
+
+**Place Artwork Hold** and **Resolve Artwork Hold** are manager-only, reasoned
+operations with append-only history. Resolution revalidates artwork and cannot
+approve, release, substitute artwork on an active job, or bypass corruption.
+A temporary hold on a started job can be resolved only with its original valid
+binding. Held jobs cannot execute.
+
+Standard manufacturing splits/backorders preserve sales demand and requirements,
+create separate binding evidence when the release is valid, and hold new jobs
+when it is invalid. Original bindings remain historical evidence. A split never
+creates another release. Ambiguous artwork demand and artwork merges are blocked.
+
+Integrity checks parse and hash the whole approved file at release, download and
+each protected execution boundary. Large files and operations with many move
+writes cost additional CPU/memory; validation is never disabled for performance.
+Failures preserve evidence and log safe identifiers outside transaction rollback.
+Committed file failures also queue internal email and deduplicated manager TODO
+activities through the existing independent notification transaction; no partial
+release, revision, hold resolution or stock business transaction is committed.
+Database superusers, storage administrators and production outside Odoo remain
+outside these application controls.
+
+Phase 3 verification and requirement traceability are under `.test/`; runnable
+Odoo tests remain in `tests/`. Current UI verification uses ORM view architecture,
+field metadata, role/company access and actual HTTP endpoints. Visual CSS,
+responsive layout and browser rendering are not verified in this phase. No
+Computer Use is used. Reminder automation, PDF certificates/release reports,
+dashboards, external printing control and publication packaging remain excluded.
