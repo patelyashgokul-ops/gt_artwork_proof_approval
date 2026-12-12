@@ -108,6 +108,7 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         self.assertGreaterEqual(len(reader.pages), 3)
         for index, page in enumerate(reader.pages, 1):
             self.assertIn(f'{index}/{len(reader.pages)}', ''.join(page.extract_text().split()))
+            self.assertGreater(len(page.extract_text()), 150, 'Do not add a mostly blank trailing history page.')
         text = '\n'.join(p.extract_text() for p in reader.pages)
         self.assertIn('Artwork Revision History', text)
         self.assertIn(version.name, text)

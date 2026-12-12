@@ -117,14 +117,16 @@
       <t t-set="o" t-value="d"/><t t-set="company" t-value="d.company_id"/>
       <t t-call="web.external_layout"><t t-call="gt_artwork_proof_approval.evidence_style"/>
         <div class="page artwork-evidence"><t t-call="gt_artwork_proof_approval.evidence_contact"/><h1>Artwork Revision History</h1>
-          <p><t t-out="d.name"/> · <t t-out="d.artwork_title"/></p><div class="status">Internal history. Current version: <t t-out="d.current_version_id.name"/>. Last historically approved: <t t-out="d.last_approved_version_id.name or 'None'"/>. Effective release: <t t-out="d.release_id.name if d.release_id.effective else 'None'"/>.</div>
+          <p><t t-out="d.name"/> · <t t-out="d.artwork_title"/></p>
+          <p class="muted">Generated <t t-out="str(generated_at) + ' UTC'"/>. All retained versions are included.</p>
+          <div class="status">Internal history. Current version: <t t-out="d.current_version_id.name"/>. Last historically approved: <t t-out="d.last_approved_version_id.name or 'None'"/>. Effective release: <t t-out="d.release_id.name if d.release_id.effective else 'None'"/>.</div>
           <t t-foreach="d.version_ids.sorted('version_number')" t-as="v">
             <div class="revision"><h2><t t-out="v.name"/> · <t t-out="v.state.replace('_', ' ').title()"/></h2>
               <table><tr><th>Filename</th><td t-out="v.file_name"/></tr>
                 <tr><th>Uploaded / User</th><td><t t-out="v.uploaded_at"/> UTC / <t t-out="v.uploaded_by.name"/></td></tr>
                 <tr><th>Submitted / Cycle</th><td><t t-out="str(v.submitted_at) + ' UTC' if v.submitted_at else 'Not submitted'"/> / <t t-out="v.approval_cycle"/></td></tr>
               </table>
-            </div><p class="note" t-out="v.revision_notes"/>
+            <p class="note" t-out="v.revision_notes"/>
             <t t-foreach="d.approval_ids.filtered(lambda a: a.version_id == v)" t-as="a">
               <p><strong t-out="a.decision.replace('_', ' ').title()"/> · <t t-out="a.decision_datetime"/> UTC · <t t-out="a.approver_name_snapshot"/></p>
               <p class="note" t-out="a.correction_reason or a.customer_note"/>
@@ -132,7 +134,8 @@
             <t t-foreach="d.release_ids.filtered(lambda r: r.version_id == v)" t-as="r"><p>Release <t t-out="r.name"/> · <t t-out="r.released_at"/> UTC · <t t-out="'Effective' if r.effective else 'Historical / revoked'"/></p>
               <t t-foreach="r.revocation_ids" t-as="rev"><p class="note" t-out="rev.reason"/></t>
             </t>
-          </t><p class="muted">Generated <t t-out="str(generated_at) + ' UTC'"/>. All retained versions are included.</p>
+            </div>
+          </t>
         </div>
       </t>
     </t></t>
