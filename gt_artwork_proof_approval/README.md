@@ -1,6 +1,6 @@
-# Artwork Proof Approval — Phase 3
+# Artwork Proof Approval
 
-Odoo 20 Community addon by Golok Technology. Version 20.0.3.0.0,
+Odoo 20 Community addon by Golok Technology. Version 20.0.5.0.0,
 OPL-1, USD 149. Support: patelyash.gokul@gmail.com.
 
 Install from the custom addons path. Dependencies: mail, sale_management and
@@ -211,8 +211,7 @@ Odoo tests remain in `tests/`. Current UI verification uses ORM view architectur
 field metadata, role/company access and actual HTTP endpoints. Visual CSS,
 responsive layout and browser rendering are not verified in this phase. No
 Computer Use was used in Phase 3 reverification. The Phase 4 changes below add
-reminder automation and PDF evidence. Dashboards, external printing control and
-publication packaging remain excluded.
+reminder automation and PDF evidence. External printing control and publication packaging remain excluded.
 
 For Phase 3 reproduction, run `.test/run_phase3.py` using the project virtualenv
 Python for an isolated fresh database, or `.test/upgrade_phase3.py` for a retained
@@ -278,8 +277,95 @@ authorization. Production release reports require an authorized manufacturing
 binding. Portal customers cannot retrieve internal history or production reports.
 
 Notifications, attempt history, searchable audit categories and proof smart
-buttons provide backend follow-up. No premium dashboard or release ZIP is added.
+buttons provide backend follow-up. Phase 5 adds the dashboard below.
 Phase 4 verification uses ORM, CLI and real HTTP requests. Generated PDF pages
 are inspected as local documents; application browser/CSS/responsive rendering
 is a separate, unverified check. See `.test/PHASE4_REPORT.md` for the final
 verification outcome, counts, traceability and limitations.
+
+## Getting started with the dashboard
+
+Install **Artwork Proof Approval** from Apps, or back up the database and
+filestore and upgrade the technical module after deploying the new code.
+Verify Odoo can write its session directory. Set the company artwork timezone,
+approval interval, maximum upload size, manager and reminder policy. Configure
+an outgoing mail server, company sender, authenticated base URL and the mail
+queue and artwork scheduler. Test with an internal recipient before invitations.
+Enable the Community PDF renderer and install patched Qt wkhtmltopdf 0.12.6
+for the tested configuration. Ensure the report server can fetch Odoo assets.
+
+Artwork Users manage their own requests. Designers work on assigned records.
+Managers handle reviewer authorization, evidence, release and holds. Production
+users also require standard MRP read access. Without MRP permission manufacturing
+statistics are omitted. Portal contacts use My Artwork Proofs, never Dashboard.
+Use a proof's approval evidence or a release record to print its report. Customers
+can download certificates from the decision history. Check the selected company,
+current reviewer assignment and portal login if a certificate is unavailable.
+
+Dashboard is the first Artwork Approval menu. Choose companies in Odoo first.
+The dashboard company selector narrows that scope. Customer, responsible user,
+designer, product and workflow status narrow authorized active proofs. Cancelled
+proofs appear only when selected. Production counts use open artwork-required
+jobs, restricted by job product and company. Proof filters restrict those jobs
+to matching linked proofs. The reporting period applies only to performance and
+customer history. Refresh reads the latest committed data. Clear Filters resets
+the selection and period. Opening a card recomputes its authorized records, so
+concurrent changes may alter the list between refresh and click.
+
+### Counting rules
+
+* Total and distribution count each selected proof once by current state.
+  Draft and Changes Requested are workflow states. Awaiting approval requires
+  a live cycle and submitted current version. Overdue is the subset with review
+  deadline before today in the company's artwork timezone.
+* Approved awaiting release requires matching current approval evidence and
+  a missing release. Released requires matching effective release metadata.
+  An invalid release needs investigation. An independent production hold can
+  still block a job. The chart describes workflow state even when evidence fails.
+* Blocked orders fail the shared readiness check using recorded metadata.
+  Active holds count distinct open jobs and may overlap blocked jobs. The
+  readiness breakdown uses the primary reason and separately flags revision
+  conflicts. The first ten blocked jobs are ordered by scheduled start.
+  The dashboard does no file scan. Execution and retrieval always recheck bytes.
+* Integrity incidents count affected versions whose last incident event is a
+  failure. After authorized storage recovery, open the original version and use
+  **Verify Restored File** to check it against the original evidence. Closing an
+  activity alone does not restore a file. Failed notifications count current
+  failed records including exhausted retries needing investigation. Previous
+  attempts are excluded. My Pending Activities counts active proof activities
+  assigned to the signed-in user. Never sum overlapping cards.
+* Customer and designer summaries prioritize overdue reviews then proof volume.
+  Open activities in workload belong to assigned proofs regardless of activity
+  owner. Customer delays do not score designer performance. Open a row for
+  its proofs or use All matching proofs and group by customer or designer.
+
+### Historical measurements
+
+The week begins Monday. Periods include both local calendar dates. UTC instants
+are converted to each company's configured timezone before date comparison.
+Changing the timezone can move older events between reporting periods. Current
+proof filters also select the history cohort. Reopening or revoking a release
+preserves its original dates. Approval and correction totals use decision time.
+Release latency uses release time and the exact linked approved decision.
+
+Calendar hours are elapsed UTC seconds divided by 3600. Response time starts at
+the individual submission and ends at either terminal decision. Approval time
+starts at the first submission after the preceding successful approval, or the
+first customer submission. Revisions count subsequent submitted versions in
+that round, including unanswered replacements. First pass is the percentage
+of verifiable approved rounds with zero replacements. Gaps in cycle evidence
+are excluded. On-time is the percentage approved on or before the deadline
+using immutable decision-local date and deadline snapshots, available from
+20.0.5.0.0. Prior deadlines are never reconstructed. Samples appear next to
+rates and averages. An empty denominator displays Not Available.
+
+### Troubleshooting
+
+For missing records check the Odoo company selector, role, assignment, archived
+status and dashboard filters. For late mail check the queue, outgoing server,
+reviewer email, schedule and retry time. For production blocks check the
+specific job's Artwork Approval tab and resolve the stated demand, release or
+hold problem before retrying. For missing PDF layout check the patched renderer,
+fonts and report URL. This addon has no physical printer integration or automatic
+print preflight. Storage administrators must protect database backups and
+restore original artwork bytes without modifying approval evidence.
