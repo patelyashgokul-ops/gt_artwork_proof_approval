@@ -11,3 +11,4 @@ from . import test_reverification
 from . import test_notifications
 from . import test_reports
 from . import test_notification_production
+from . import test_phase4_scenarios
