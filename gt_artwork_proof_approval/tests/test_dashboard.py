@@ -65,6 +65,8 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         with freeze_time('2027-01-14 12:00:00'):
             proof._release('Checked proof')
         self.assertEqual(self.counts()['released'], 1)
+        self.assertEqual(proof.release_id.version_id, v)
+        self.assertEqual(len(proof.version_ids), 3)
         board = self.service()
         self.assertEqual([m[1] for m in board.overview({})['metrics']], [72, 24, 2, 0, 100, 24, 1, 2])
         self.assertEqual(board.overview({'period': 'last'})['metrics'][6][1], 0)
@@ -96,6 +98,9 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
             self.assertEqual(self.counts()['overdue'], 0)
         with freeze_time('2027-01-22 18:30:00'):
             self.env['gt.artwork.notification'].sudo().with_context(allowed_company_ids=self.company_a.ids)._process_proof(proof)
+            notifications = self.as_role('gt.artwork.notification').search([('proof_id','=',proof.id)])
+            self.assertIn('manager_escalation', notifications.mapped('notification_type'))
+            self.assertIn('overdue_reminder', notifications.mapped('notification_type'))
             counts = self.counts()
             self.assertEqual((counts['overdue'], counts['pending']), (1, 1))
             decision = self.decision(proof, version)
@@ -214,3 +219,42 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         self.assertLess(results['initial'][1], 300)
         self.assertLess(results['refresh'][1], 100)
         self.assertEqual(self.env['gt.artwork.event'].search_count([('proof_id', 'in', ids)]), 5000)
+
+    def test_ui_and_ordinary_order(self):
+        from lxml import etree
+        from .common import MODULE
+        for role in ('manager', 'user', 'designer', 'production'):
+            service = self.service(role)
+            self.assertIn(service.env.ref(MODULE + 'menu_dashboard').id,
+                          service.env['ir.ui.menu']._visible_menu_ids())
+            if role == 'production':
+                continue
+            proof = self.as_role('gt.artwork.proof', role)
+            arch = etree.fromstring(proof.get_view(view_type='search')['arch'])
+            self.assertTrue({'my_artwork', 'overdue', 'approved', 'released', 'changes', 'archived'}
+                            <= set(arch.xpath('//filter/@name')))
+            for kind in ('form', 'list'):
+                self.assertIn('review_deadline', proof.get_view(view_type=kind)['arch'])
+        job = self.mo(ordinary=True)
+        self.finish(job)
+        self.assertFalse(job.gt_artwork_binding_id)
+        self.assertEqual(self.counts()['jobs'], 0)
+
+    def test_wrong_binding(self):
+        order, proof, old = self.linked(approved=False)
+        self.decision(proof, old, 'changes_requested', 'Incorrect logo')
+        version = self.upload(proof, revision_notes='Updated logo')
+        proof.action_submit()
+        self.decision(proof, version)
+        proof._release('Checked')
+        job = self.mo(order)
+        job._artwork_associate(proof, self.customer_a, 'Approved job')
+        binding = job.gt_artwork_binding_id.sudo()
+        self.env.cr.execute('UPDATE gt_artwork_production_binding SET version_id=%s WHERE id=%s', [old.id, binding.id])
+        binding.invalidate_recordset()
+        before = job.move_finished_ids.mapped('quantity')
+        with self.assertRaises(UserError):
+            job.button_mark_done()
+        self.assertEqual(job.move_finished_ids.mapped('quantity'), before)
+        self.assertEqual(self.counts()['blocked'], 1)
+        self.assertIn('binding', self.service().overview({})['blocked'][0]['advice'])

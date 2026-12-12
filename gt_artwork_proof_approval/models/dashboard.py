@@ -15,6 +15,7 @@ class Proof(models.Model):
 
     review_overdue = fields.Boolean(compute='_compute_overdue', search='_search_overdue')
 
+    @api.depends('state', 'approval_cycle', 'review_deadline', 'company_id')
     def _compute_overdue(self):
         dates = {c.id: c._artwork_today() for c in self.company_id}
         for proof in self:
@@ -180,7 +181,8 @@ class Dashboard(models.AbstractModel):
         draft = states.get('draft', empty)
         pending = states.get('in_review', empty).filtered(lambda p: p.approval_cycle and p.current_version_id.state == 'submitted')
         changes = states.get('changes_requested', empty)
-        overdue = pending.filtered('review_overdue')
+        today = {c.id: c._artwork_today() for c in companies}
+        overdue = pending.filtered(lambda p: p.review_deadline and p.review_deadline < today[p.company_id.id])
         approved, released, invalid = [], [], []
         for proof in states.get('approved', empty) | states.get('released', empty):
             result = self.env['gt.artwork.readiness']._evaluate(
