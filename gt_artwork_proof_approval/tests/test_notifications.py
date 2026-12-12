@@ -144,7 +144,11 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
 
     def test_t16_superseded_excluded(self):
         proof, _ = self.clock_proof()
+        self.cron('2027-01-22')
+        escalation = self.records(proof, 'manager_escalation')
+        self.assertTrue(escalation.activity_id.active)
         self.upload(proof, revision_notes='Replacement')
+        self.assertFalse(escalation.activity_id.active)
         self.cron('2027-01-19')
         self.assertFalse(self.records(proof, 'review_reminder'))
 

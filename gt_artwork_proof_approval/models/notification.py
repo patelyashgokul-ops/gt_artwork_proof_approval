@@ -268,6 +268,8 @@ class Notification(models.Model):
             self._close_activities(p, ['artwork_approved', 'correction_requested'])
         if event.event_type == 'version_submitted':
             self._close_activities(p, ['correction_requested'])
+        if event.event_type == 'version_uploaded' and p.state != 'in_review':
+            self._close_activities(p, ['manager_escalation'])
         if event.event_type == 'release_created':
             self._close_activities(p, ['artwork_approved'])
         if event.event_type in ('artwork_approved', 'changes_requested', 'proof_cancelled', 'revision_requested',
