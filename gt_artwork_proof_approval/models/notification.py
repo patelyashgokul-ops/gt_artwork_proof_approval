@@ -264,6 +264,8 @@ class Notification(models.Model):
             'production_hold_created': 'production_hold', 'production_hold_resolved': 'hold_resolved'}
         if event.event_type in ('artwork_approved', 'changes_requested', 'proof_cancelled', 'revision_requested'):
             self._close_activities(p, ['manager_escalation'])
+        if event.event_type in ('proof_cancelled', 'revision_requested'):
+            self._close_activities(p, ['artwork_approved', 'correction_requested'])
         if event.event_type == 'version_submitted':
             self._close_activities(p, ['correction_requested'])
         if event.event_type == 'release_created':
@@ -426,6 +428,15 @@ class Mail(models.Model):
 
     def _send(self, *args, **kwargs):
         records = self.env['gt.artwork.notification'].sudo().search([('mail_id', 'in', self.ids)])
+        if not records:
+            return super()._send(*args, **kwargs)
+        auto_commit = kwargs.get('auto_commit', args[0] if args else False)
+        if auto_commit and len(self) > 1:
+            # Core may commit after each message, releasing batch locks. Each
+            # subsequent tracked message must reacquire and revalidate its lock.
+            for mail in self:
+                mail._send(*args, **kwargs)
+            return True
         for proof in records.proof_id.sorted('id'):
             proof.with_context(allowed_company_ids=[proof.company_id.id])._lock()
             self.env['gt.artwork.notification']._cancel_obsolete(proof)
