@@ -18,7 +18,21 @@
                         <option t-foreach="filters" t-as="key" t-att-value="key" t-att-selected="key == filterby" t-out="filters[key]"/>
                     </select></div><div class="col-12 col-md-2 align-self-end"><button class="btn btn-primary">Search</button></div>
             </form>
-            <div class="table-responsive"><table class="table table-hover">
+            <div class="d-lg-none">
+                <article class="border rounded p-3 mb-3 text-break" t-foreach="proofs" t-as="proof">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <strong t-out="proof.name"/>
+                        <span class="badge text-bg-light" t-out="dict(proof._fields['state'].selection).get(proof.state)"/>
+                    </div>
+                    <h3 class="h5 mt-2" t-out="proof.artwork_title"/>
+                    <p class="mb-1" t-if="proof.current_version_id.submitted_at">Version <strong t-out="proof.current_version_id.name"/></p>
+                    <p class="mb-2" t-if="proof.state == 'in_review'">Review deadline <span t-field="proof.review_deadline"/></p>
+                    <a class="btn btn-outline-primary" t-att-href="'/my/artwork/%s' % proof.id">
+                        <t t-if="proof.state == 'in_review'">Review artwork</t><t t-else="">View history</t>
+                    </a>
+                </article>
+            </div>
+            <div class="table-responsive d-none d-lg-block"><table class="table table-hover">
                 <thead><tr><th>Reference</th><th>Title</th><th>Product</th><th>Sales Order</th><th>Current Version</th>
                     <th>Submitted</th><th>Deadline</th><th>Status</th><th>Review</th></tr></thead>
                 <tbody><tr t-foreach="proofs" t-as="proof">
