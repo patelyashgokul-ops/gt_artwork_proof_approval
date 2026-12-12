@@ -64,6 +64,17 @@ class TestArtworkPortal(ReviewFixtures, HttpCase):
         proof.write({'reviewer_partner_ids': [(4, self.sibling.partner_id.id)]})
         self.detail(proof)
 
+    def test_inactive_reviewer_session(self):
+        proof, version = self.submitted()
+        self.login_reviewer()
+        self.detail(proof)
+        self.users['portal'].write({'active': False})
+        for path in (f'/my/artwork/{proof.id}', f'/my/artwork/{proof.id}/download/{version.id}'):
+            response = self.url_open(path, allow_redirects=False)
+            self.assertIn(response.status_code, (302, 303, 401, 403, 404))
+            self.assertNotIn(proof.name, response.text)
+            self.assertNotEqual(response.content, self.files['pdf'])
+
     def test_p2_t05_revoked_reviewer(self):
         proof, version = self.submitted()
         self.login_reviewer()

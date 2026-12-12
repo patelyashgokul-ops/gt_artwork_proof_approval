@@ -39,6 +39,49 @@ class ReviewFixtures(ArtworkFixtures):
 
 @tagged('post_install', '-at_install')
 class TestArtworkReview(ReviewFixtures, TransactionCase):
+    def test_release_role_matrix(self):
+        # Check model grants separately from record-specific workflow guards.
+        manager_models = {
+            'release.revocation', 'production.binding', 'production.hold', 'hold.resolution',
+            'notification.policy', 'configuration.wizard', 'revision.wizard', 'operation.wizard',
+        }
+        shared = {'proof', 'version', 'event', 'comment', 'approval', 'release'}
+        notices = {'notification', 'notification.attempt'}
+        upload = {'upload.wizard'}
+        all_models = shared | notices | upload | manager_models
+        for role, expected in {
+            'manager': all_models, 'designer': shared | notices | upload,
+            'user': shared | notices, 'production': notices,
+            'portal': set(), 'public': set(), 'outsider': set(),
+        }.items():
+            for suffix in sorted(all_models):
+                with self.subTest(role=role, model=suffix):
+                    model = self.as_role('gt.artwork.' + suffix, role)
+                    self.assertEqual(model.has_access('read'), suffix in expected)
+                    if suffix in {'approval', 'comment', 'event', 'release', 'release.revocation',
+                                  'production.binding', 'production.hold', 'hold.resolution'} | notices:
+                        for operation in ('create', 'write', 'unlink'):
+                            self.assertFalse(model.has_access(operation), operation)
+
+    def test_combined_administrator_evidence(self):
+        proof, version = self.submitted()
+        decision = self.respond(proof, version)
+        admin = new_test_user(self.env, login='artwork_combined_admin',
+            groups='base.group_system,' + MODULE + 'group_manager,' + MODULE + 'group_production',
+            context={'no_reset_password': True}, company_id=self.company_a.id,
+            company_ids=[(6, 0, [self.company_a.id])])
+        self.assertFalse(decision.with_user(admin).env.su)
+        for record in (decision, version, proof.event_ids[:1]):
+            target = record.with_user(admin).with_context(allowed_company_ids=self.company_a.ids)
+            target.check_access('read')
+            with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+                target.unlink()
+            with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+                target.copy()
+        with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            version.with_user(admin).write({'file_name': 'changed.pdf'})
+        self.assertEqual(version.file_checksum, hashlib.sha256(self.files['pdf']).hexdigest())
+
     def test_p2_t04_explicit_reviewer(self):
         exact = self.as_role('gt.artwork.proof').create({'partner_id': self.users['portal'].partner_id.id,
             'artwork_title': 'Exact customer contact defaults only'})
