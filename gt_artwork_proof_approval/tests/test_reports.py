@@ -48,6 +48,7 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
             self.assertIn(value, text)
         self.assertIn(approval.file_checksum_snapshot, ''.join(text.split()))
         self.assertIn(proof.company_id.name, text)
+        self.assertIn(proof.company_id.email, text)
         self.assertIn('1/1', ''.join(text.split()))
         self.assertAlmostEqual(float(PdfReader(io.BytesIO(pdf)).pages[0].mediabox.width), 595.28, delta=2)
         self.assertFalse(self.env['ir.attachment'].search([('res_model', '=', approval._name), ('res_id', '=', approval.id)]))

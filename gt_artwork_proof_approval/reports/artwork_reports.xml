@@ -40,11 +40,19 @@
       .artwork-evidence tr {page-break-inside:avoid;}
     </style>
   </template>
+  <template id="evidence_contact">
+    <p class="muted" t-if="company.email or company.phone or company.website">
+      <span t-if="company.email">Email: <t t-out="company.email"/></span>
+      <span t-if="company.phone"> | Phone: <t t-out="company.phone"/></span>
+      <span t-if="company.website"> | <t t-out="company.website"/></span>
+    </p>
+  </template>
   <template id="approval_certificate">
     <t t-call="web.html_container"><t t-foreach="docs" t-as="d">
       <t t-set="o" t-value="d"/><t t-set="company" t-value="d.company_id"/>
       <t t-call="web.external_layout"><t t-call="gt_artwork_proof_approval.evidence_style"/>
         <div class="page artwork-evidence">
+          <t t-call="gt_artwork_proof_approval.evidence_contact"/>
           <h1>Artwork Approval Certificate</h1>
           <p class="muted">Certificate <strong t-out="'AAC-%08d' % d.id"/> · Approval evidence <t t-out="d.id"/></p>
           <div class="status">Historical customer approval recorded. This certificate does not authorize production.
@@ -81,7 +89,7 @@
     <t t-call="web.html_container"><t t-foreach="docs" t-as="d">
       <t t-set="o" t-value="d"/><t t-set="company" t-value="d.company_id"/>
       <t t-call="web.external_layout"><t t-call="gt_artwork_proof_approval.evidence_style"/>
-        <div class="page artwork-evidence"><h1>Production Release Report</h1>
+        <div class="page artwork-evidence"><t t-call="gt_artwork_proof_approval.evidence_contact"/><h1>Production Release Report</h1>
           <p t-out="d.name"/><div class="status"><strong t-out="'Effective artwork release' if d.effective else 'Historical release - no longer effective'"/>. Manufacturing readiness and all holds must be checked separately before production.</div>
           <h2>Release Evidence</h2><table>
             <tr><th>Artwork / Version</th><td><t t-out="d.proof_reference_snapshot"/> / <t t-out="d.artwork_version_snapshot"/></td></tr>
@@ -108,7 +116,7 @@
     <t t-call="web.html_container"><t t-foreach="docs" t-as="d">
       <t t-set="o" t-value="d"/><t t-set="company" t-value="d.company_id"/>
       <t t-call="web.external_layout"><t t-call="gt_artwork_proof_approval.evidence_style"/>
-        <div class="page artwork-evidence"><h1>Artwork Revision History</h1>
+        <div class="page artwork-evidence"><t t-call="gt_artwork_proof_approval.evidence_contact"/><h1>Artwork Revision History</h1>
           <p><t t-out="d.name"/> · <t t-out="d.artwork_title"/></p><div class="status">Internal history. Current version: <t t-out="d.current_version_id.name"/>. Last historically approved: <t t-out="d.last_approved_version_id.name or 'None'"/>. Effective release: <t t-out="d.release_id.name if d.release_id.effective else 'None'"/>.</div>
           <t t-foreach="d.version_ids.sorted('version_number')" t-as="v">
             <div class="revision"><h2><t t-out="v.name"/> · <t t-out="v.state.replace('_', ' ').title()"/></h2>
