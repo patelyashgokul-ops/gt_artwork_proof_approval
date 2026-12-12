@@ -89,7 +89,7 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
         self.assertEqual(self.company_a.sudo().gt_artwork_reminder_before_days, 4)
         self.assertEqual(self.company_b.sudo().gt_artwork_reminder_before_days, 2)
         self.assertEqual(self.env['res.config.settings']._fields['gt_artwork_reminder_before_days'].related,
-                         ('company_id', 'gt_artwork_reminder_before_days'))
+                         'company_id.gt_artwork_reminder_before_days')
 
     def test_t05_company_local_dates(self):
         self.policy(timezone='Asia/Kolkata')
