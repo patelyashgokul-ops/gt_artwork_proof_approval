@@ -152,13 +152,11 @@ class ArtworkVersion(models.Model):
                 order='id desc', limit=1)
             if last.event_type == 'file_integrity_failure':
                 return
-            if not proof.company_id.sudo().gt_artwork_notify_on_integrity_failure:
-                return
+            event = env['gt.artwork.event']._record_event(proof, 'file_integrity_failure',
+                'Stored artwork validation failed. Category: checksum or file metadata mismatch. '
+                'Protected operations remain blocked; investigate without replacing historical evidence.', version)
             manager = service._manager(proof)
-            if manager:
-                event = env['gt.artwork.event']._record_event(proof, 'file_integrity_failure',
-                    'Stored artwork validation failed. Category: checksum or file metadata mismatch. '
-                    'Protected operations remain blocked; investigate without replacing historical evidence.', version)
+            if manager and proof.company_id.sudo().gt_artwork_notify_on_integrity_failure:
                 service._schedule(proof, 'file_integrity_failure', manager, version=version, event=event, activity=True, occurrence=existing)
             cr.commit()
 

@@ -343,8 +343,7 @@ concurrent changes may alter the list between refresh and click.
 
 The week begins Monday. Periods include both local calendar dates. UTC instants
 are converted to each company's configured timezone before date comparison.
-Changing the timezone can move older events between reporting periods. Current
-proof filters also select the history cohort. Reopening or revoking a release
+Changing the timezone can move older events between reporting periods. History includes archived and cancelled proofs unless restricted by a selected workflow state. Other proof filters also select the history cohort. Reopening or revoking a release
 preserves its original dates. Approval and correction totals use decision time.
 Release latency uses release time and the exact linked approved decision.
 

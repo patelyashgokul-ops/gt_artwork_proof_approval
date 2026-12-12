@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from urllib.parse import quote
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -34,6 +35,13 @@ class Proof(models.Model):
 
 class Version(models.Model):
     _inherit = 'gt.artwork.version'
+
+    def action_preview_artwork(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.proof_id.check_access('read')
+        return {'type': 'ir.actions.act_url', 'target': 'new',
+                'url': '/web/content/gt.artwork.version/%d/file_data/%s' % (self.id, quote(self.file_name, safe=''))}
 
     def action_verify_restored(self):
         self.ensure_one()
@@ -105,7 +113,7 @@ class Dashboard(models.AbstractModel):
         companies = self.env.companies
         if not companies or not set(companies.ids).issubset(user.company_ids.ids):
             raise AccessError(_('Select an authorized company.'))
-        if not isinstance(filters, dict):
+        if not isinstance(filters, dict) or any(k in filters and (not isinstance(filters[k], str) or len(filters[k]) > 10) for k in ('start', 'end')):
             raise ValidationError(_('Invalid filters.'))
         options = []
         allowed = {'period', 'start', 'end'} if manager else set()
@@ -144,6 +152,11 @@ class Dashboard(models.AbstractModel):
         for key in ('partner_id', 'designer_id', 'responsible_id', 'product_id'):
             if key in filters:
                 proofs = proofs.filtered(lambda p: (p[key].id or 0) == filters[key])
+        history = proofs.with_context(active_test=False)
+        if manager:
+            history = self.env[PROOF].with_context(active_test=False).search(domain + [
+                (k, '=', filters[k] or False) for k in ('partner_id', 'designer_id', 'responsible_id', 'product_id', 'state')
+                if k in filters])
         if 'state' in filters:
             proofs = proofs.filtered(lambda p: p.state == filters['state'])
         else:
@@ -165,12 +178,12 @@ class Dashboard(models.AbstractModel):
 
         recorded = metadata(proofs, jobs)
         if internal:
-            self._artwork(data, actions, add, proofs, recorded, companies, filters)
+            self._artwork(data, actions, add, proofs, recorded, companies, filters, history)
         if manufacturing:
             self._production(data, actions, add, jobs, recorded)
         return data, actions
 
-    def _artwork(self, data, actions, add, proofs, recorded, companies, filters):
+    def _artwork(self, data, actions, add, proofs, recorded, companies, filters, history):
         states = proofs.grouped('state')
         empty = proofs.browse()
         total = add('cards', 'total', _('Total Artwork Proofs'), proofs, 'files-o', _('Active proofs in this selection.'))
@@ -209,7 +222,7 @@ class Dashboard(models.AbstractModel):
         add('quick', 'mine', _('My Artwork'), proofs.filtered(lambda p: self.env.user in (p.designer_id, p.responsible_id)), 'user', '')
         if not data['manager']:
             return
-        metrics, customers = performance(proofs, companies, filters)
+        metrics, customers = performance(history, companies, filters)
         data['metrics'] = metrics
         workload = Counter(a.res_id for a in activities)
         for field, section in [('partner_id', 'customers'), ('designer_id', 'designers')]:
