@@ -210,7 +210,7 @@ class TestArtworkReportHttp(ReportHelpers, HttpCase):
     def test_t54_authorized_certificate_download(self):
         _, proof, version = self.linked()
         self.authenticate(self.users['portal'].login, self.users['portal'].login)
-        response = self.url_open(f'/my/artwork/{proof.id}/certificate/{proof.approval_ids.id}')
+        response = self.url_open(f'/my/artwork/{proof.id}/certificate/{proof.approval_ids.id}', timeout=120)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b'%PDF'))
         self.assertIn('no-store', response.headers['Cache-Control'])

@@ -29,8 +29,7 @@ def authorized(env, kind, ids):
             env['gt.artwork.proof']._portal_proof(proof.id)
         elif kind == 'production_release' and user.has_group(PREFIX + 'group_production') and not user.has_group(PREFIX + 'group_manager'):
             # Production access derives from a readable, exact historical binding.
-            jobs = env['mrp.production'].search([('company_id', '=', doc.company_id.id),
-                                               ('gt_artwork_binding_ids.release_id', '=', doc.id)])
+            jobs = release_jobs(env, doc)
             if not jobs:
                 raise AccessError('No authorized manufacturing binding for this release.')
         else:
@@ -39,6 +38,15 @@ def authorized(env, kind, ids):
         if kind == 'approval_certificate' and doc.decision != 'approved':
             raise UserError('Approval certificates require an approved customer decision.')
     return docs
+
+
+def release_jobs(env, release):
+    # Production users have no general binding/evidence ACL. Elevate only the
+    # exact release's same-company binding IDs, then apply their real MO rules.
+    bindings = env['gt.artwork.production.binding'].sudo().search([
+        ('company_id', '=', release.company_id.id), ('release_id', '=', release.id)])
+    return env['mrp.production'].search([('company_id', '=', release.company_id.id),
+                                       ('id', 'in', bindings.production_id.ids)])
 
 
 class ReportGuard(models.Model):
@@ -78,8 +86,7 @@ class ProductionReport(models.AbstractModel):
     @api.model
     def _get_report_values(self, docids, data=None):
         docs = authorized(self.env, 'production_release', docids)
-        jobs = {doc.id: self.env['mrp.production'].search([('company_id', '=', doc.company_id.id),
-                ('gt_artwork_binding_ids.release_id', '=', doc.id)]) for doc in docs}
+        jobs = {doc.id: release_jobs(self.env, doc) for doc in docs}
         return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs,
                 'generated_at': fields.Datetime.now(), 'report_kind': 'production_release', 'production_jobs': jobs}
 
