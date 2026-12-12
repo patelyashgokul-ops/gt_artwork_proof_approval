@@ -39,10 +39,11 @@
             <xpath expr="//field[@name='order_line']/list" position="inside">
                 <field name="gt_artwork_required" readonly="1" optional="show"/>
                 <field name="gt_artwork_status" optional="show" widget="badge" decoration-success="gt_artwork_status == 'ready'" decoration-danger="gt_artwork_status in ('file_integrity_failure', 'production_hold', 'release_invalid', 'version_mismatch')"/>
+                <field name="gt_artwork_block_reason" optional="hide" string="Artwork Follow-up"/>
                 <field name="gt_artwork_current_version_id" optional="hide" groups="gt_artwork_proof_approval.group_user"/>
                 <field name="gt_artwork_approved_version_id" optional="hide" groups="gt_artwork_proof_approval.group_user"/>
                 <field name="gt_artwork_release_id" optional="hide" groups="gt_artwork_proof_approval.group_user"/>
-                <button name="action_create_artwork_proof" type="object" string="Create Artwork Proof" groups="gt_artwork_proof_approval.group_user" invisible="not gt_artwork_required"/>
+                <button name="action_create_artwork_proof" type="object" string="Create Artwork Proof" groups="gt_artwork_proof_approval.group_user" invisible="not gt_artwork_required or gt_artwork_status != 'proof_missing'"/>
                 <button name="action_replace_artwork_proof" type="object" string="Replace Cancelled Proof" groups="gt_artwork_proof_approval.group_manager" invisible="not gt_artwork_required"/>
             </xpath>
             <xpath expr="//notebook" position="inside">
@@ -97,7 +98,7 @@
                         <field name="gt_artwork_status" widget="badge" decoration-success="gt_artwork_status == 'ready'" decoration-danger="gt_artwork_status in ('file_integrity_failure', 'production_hold', 'release_invalid', 'version_mismatch')"/>
                         <field name="gt_artwork_ready"/>
                         <field name="gt_artwork_hold"/>
-                        <field name="gt_artwork_block_reason"/>
+                        <field name="gt_artwork_block_reason" string="Next Step"/>
                         <field name="gt_artwork_reference"/>
                         <field name="gt_artwork_version_name"/>
                         <field name="gt_artwork_release_reference"/>
@@ -108,7 +109,7 @@
                     <button name="action_artwork_associate" type="object" string="Associate / Rebind Released Artwork" groups="gt_artwork_proof_approval.group_manager"/>
                     <button name="action_artwork_hold" type="object" string="Place Artwork Hold" groups="gt_artwork_proof_approval.group_manager"/>
                     <button name="action_artwork_resolve_hold" type="object" string="Resolve Artwork Hold" groups="gt_artwork_proof_approval.group_manager"/>
-                    <button name="action_download_released_artwork" type="object" string="Download Bound Released Artwork" groups="gt_artwork_proof_approval.group_production" invisible="not gt_artwork_required"/>
+                    <button name="action_download_released_artwork" type="object" string="Download Bound Released Artwork" groups="gt_artwork_proof_approval.group_production" invisible="not gt_artwork_required or not gt_artwork_reference"/>
                     <field name="gt_artwork_binding_ids" readonly="1" groups="gt_artwork_proof_approval.group_manager"/>
                 </page>
             </xpath>

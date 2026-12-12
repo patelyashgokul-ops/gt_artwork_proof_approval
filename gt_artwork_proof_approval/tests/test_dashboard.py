@@ -155,3 +155,62 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
                 notification.mail_id.send()
         self.assertEqual(self.counts()['failed'], 0)
         self.assertEqual(len(proof.approval_ids), 1)
+
+    def test_volume_read_only(self):
+        self.bound()
+        self.mo()
+        self.proof()
+        self.as_role('gt.artwork.proof', 'manager_b').create({
+            'partner_id': self.customer_b.id, 'artwork_title': 'Other company'})
+        cr = self.env.cr
+        self.env.flush_all()
+        # Bulk synthetic data confined to this rollback-only test. Copy tiny file
+        # metadata from a real submitted version without 3000 mail workflows.
+        cr.execute('''INSERT INTO gt_artwork_proof
+            (company_id, partner_id, designer_id, responsible_id, name, artwork_title, state,
+             active, priority, version_counter, approval_cycle, submitted_once, write_date)
+            SELECT %s, CASE WHEN n%%2=0 THEN %s ELSE %s END,
+                CASE WHEN n%%3=0 THEN %s ELSE %s END, %s, 'P5-BENCH-'||n, 'Benchmark',
+                'draft', true, '0', 3, 2, true, now() FROM generate_series(1,1000) n RETURNING id''',
+            [self.company_a.id, self.customer_a.id, self.customer_other.id, self.users['designer'].id,
+             self.users['manager'].id, self.users['manager'].id])
+        ids = [row[0] for row in cr.fetchall()]
+        cr.execute('''INSERT INTO gt_artwork_version
+            (company_id,proof_id,version_number,name,file_name,file_data,file_mimetype,file_size,file_checksum,
+             uploaded_by,uploaded_at,state,is_current)
+            SELECT p.company_id,p.id,n,'V00'||n,v.file_name,v.file_data,v.file_mimetype,v.file_size,v.file_checksum,
+                p.responsible_id,now(),CASE WHEN n=3 THEN 'draft' ELSE 'superseded' END,n=3
+            FROM gt_artwork_proof p CROSS JOIN generate_series(1,3) n CROSS JOIN
+                (SELECT * FROM gt_artwork_version WHERE company_id=%s LIMIT 1) v WHERE p.id=ANY(%s)''',
+            [self.company_a.id, ids])
+        self.assertEqual(cr.rowcount, 3000)
+        cr.execute('''UPDATE gt_artwork_proof p SET current_version_id=v.id FROM gt_artwork_version v
+                      WHERE p.id=ANY(%s) AND v.proof_id=p.id AND v.is_current''', [ids])
+        cr.execute('''INSERT INTO gt_artwork_event
+            (proof_id,company_id,event_type,event_datetime,user_id,description)
+            SELECT id, company_id,'version_uploaded',now(),responsible_id,'Benchmark'
+            FROM gt_artwork_proof CROSS JOIN generate_series(1,5) n WHERE id=ANY(%s)''', [ids])
+        self.assertEqual(cr.rowcount, 5000)
+        cr.execute('''INSERT INTO gt_artwork_notification
+            (proof_id,company_id,name,approval_cycle,notification_type,scheduled_at,state,deduplication_key)
+            SELECT id,company_id,'Benchmark',n,'review_invitation',now(),'sent','bench-'||id||'-'||n
+            FROM gt_artwork_proof CROSS JOIN generate_series(1,2) n WHERE id=ANY(%s)''', [ids])
+        self.assertEqual(cr.rowcount, 2000)
+        self.env.invalidate_all()
+        board = self.service()
+        results = {}
+        for label, args in [('initial', {}), ('refresh', {}), ('filtered', {'partner_id': self.customer_a.id}),
+                            ('drill', {})]:
+            count, start = cr.sql_log_count, perf_counter()
+            value = board.drill(args, 'total') if label == 'drill' else board.overview(args)
+            results[label] = [round((perf_counter() - start) * 1000, 1), cr.sql_log_count - count]
+            if label == 'initial':
+                self.assertEqual(value['total'], 1002)
+                self.assertLessEqual(len(value['feed']), 10)
+                self.assertLessEqual(len(value['problems']), 21)
+            if label == 'drill':
+                self.assertEqual(len(value['domain'][0][2]), 1002)
+        logging.getLogger(__name__).info('P5 benchmark milliseconds / SQL queries %s', results)
+        self.assertLess(results['initial'][1], 300)
+        self.assertLess(results['refresh'][1], 100)
+        self.assertEqual(self.env['gt.artwork.event'].search_count([('proof_id', 'in', ids)]), 5000)

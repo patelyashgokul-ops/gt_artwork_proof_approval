@@ -160,8 +160,8 @@ class Readiness(models.AbstractModel):
             approval = recorded['approvals'].get((proof.id, version.id, proof.approval_cycle))
         else:
             approval = self.env['gt.artwork.approval'].sudo().search([
-            ('proof_id', '=', proof.id), ('version_id', '=', version.id), ('decision', '=', 'approved'),
-            ('approval_cycle', '=', binding.approval_cycle if historical and binding else proof.approval_cycle)], limit=1)
+                ('proof_id', '=', proof.id), ('version_id', '=', version.id), ('decision', '=', 'approved'),
+                ('approval_cycle', '=', binding.approval_cycle if historical and binding else proof.approval_cycle)], limit=1)
         if (not approval or version.proof_id != proof or version.company_id != company or
                 approval.company_id != company or version.approval_cycle != approval.approval_cycle):
             return block('approval_invalid', 'Valid customer approval evidence is required.')

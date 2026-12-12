@@ -1,7 +1,7 @@
 .gt_artwork_dashboard {
     --gt-blue: #315bc8;
     main { max-width: 1480px; margin: auto; padding: clamp(12px, 2vw, 32px); overflow-wrap: anywhere; }
-    h1, h2, h3 { color: light-dark(#162d51, #dce8ff); font-weight: 600; }
+    h1, h2, h3 { color: var(--headings-color, inherit); font-weight: 600; }
     h1 { font-size: 1.65rem; }
     h2 { font-size: 1.25rem; margin-bottom: 1rem; }
     h3 { font-size: 1.1rem; }
@@ -13,11 +13,11 @@
     }
     section { margin-bottom: 1rem; }
     .gt_filters, .gt_grid, .gt_pair { display: grid; gap: .85rem; }
-    .gt_filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+    .gt_filters { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 155px), 1fr)); }
     label { min-width: 0; font-weight: 500; }
     select, input { margin-top: .35rem; }
-    .gt_grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
-    .gt_pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+    .gt_grid { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 195px), 1fr)); }
+    .gt_pair { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 380px), 1fr)); }
     .gt_tile { text-align: start; display: flex; flex-direction: column; justify-content: space-between; }
     .gt_tile:hover, button:focus-visible { outline: 2px solid var(--gt-blue); }
     strong { display: flex; align-items: center; gap: .85rem; font-size: 1.8rem; margin-top: .5rem; }
