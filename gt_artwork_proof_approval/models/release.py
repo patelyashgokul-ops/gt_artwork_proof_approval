@@ -240,8 +240,10 @@ class ProofRelease(models.Model):
             self._check_relations()
             result = self.env['gt.artwork.readiness']._evaluate(True, self, self.company_id, self.product_id,
                 self.partner_id, self.sale_order_line_id, integrity=True, need_release=False)
-            if not self.product_id or not result['ready']:
+            if not result['ready']:
                 raise UserError(result['explanation'])
+            if not self.product_id:
+                raise UserError(self.env._('Production release requires a product. Create a proof for the intended product and obtain customer approval.'))
             if self.sale_order_line_id and (self.sale_order_line_id.gt_artwork_proof_id != self or
                                            self.sale_order_id.state == 'cancel'):
                 raise UserError('Release requires the effective artwork for an active sales demand.')

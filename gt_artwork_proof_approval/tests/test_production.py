@@ -745,6 +745,16 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         with self.assertRaises((AccessError, UserError)):
             production_b._artwork_associate(proof.with_user(self.users['manager_b']), self.customer_a, 'Forbidden cross-company')
 
+    def test_release_requires_product(self):
+        proof = self.proof()
+        version = self.upload(proof)
+        proof.action_submit()
+        self.decision(proof, version)
+        with self.assertRaisesRegex(UserError, 'requires a product'):
+            proof._release('Checked standalone proof')
+        self.assertEqual(proof.state, 'approved')
+        self.assertFalse(proof.release_ids)
+
     def test_context_defaults_cannot_forge_binding(self):
         job = self.as_role('mrp.production').with_context(default_gt_artwork_required=False, default_state='done').create({
             'product_id': self.product.id, 'product_qty': 1})
