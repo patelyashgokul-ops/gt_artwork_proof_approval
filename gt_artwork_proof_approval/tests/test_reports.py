@@ -46,6 +46,8 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
                       approval.file_name_snapshot, approval.customer_name_snapshot, 'UTC'):
             self.assertIn(value, text)
         self.assertIn(approval.file_checksum_snapshot, ''.join(text.split()))
+        self.assertIn(proof.company_id.name, text)
+        self.assertIn('1/1', ''.join(text.split()))
         self.assertAlmostEqual(float(PdfReader(io.BytesIO(pdf)).pages[0].mediabox.width), 595.28, delta=2)
         self.assertFalse(self.env['ir.attachment'].search([('res_model', '=', approval._name), ('res_id', '=', approval.id)]))
 
@@ -102,6 +104,8 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         (EVIDENCE/'revision_history_long.pdf').write_bytes(pdf)
         reader = PdfReader(io.BytesIO(pdf))
         self.assertGreaterEqual(len(reader.pages), 3)
+        for index, page in enumerate(reader.pages, 1):
+            self.assertIn(f'{index}/{len(reader.pages)}', ''.join(page.extract_text().split()))
         text = '\n'.join(p.extract_text() for p in reader.pages)
         self.assertIn('Artwork Revision History', text)
         self.assertIn(version.name, text)
@@ -142,6 +146,7 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         (EVIDENCE/'approval_certificate_company_b_long.pdf').write_bytes(pdf)
         text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
         self.assertIn('Société', text)
+        self.assertIn(self.company_b.name, text)
         self.assertIn('long_artwork_filename_reference_', text)
         self.assertIn('Second line of customer evidence.', text)
         self.assertIn('Not recorded in historical evidence', text)

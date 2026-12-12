@@ -52,6 +52,18 @@ def release_jobs(env, release):
 class ReportGuard(models.Model):
     _inherit = 'ir.actions.report'
 
+    def _prepare_wkhtmltopdf_html(self, html, report_model=False):
+        result = super()._prepare_wkhtmltopdf_html(html, report_model=report_model)
+        if report_model not in REPORTS.values():
+            return result
+        bodies, ids, header, footer, paper = result
+        # Adapt only our generated report HTML. The standard implementation's
+        # full-path dot splitting loses headers when a parent is named .test.
+        original = "var index = vars['webpage'].split('.', 4)[3];"
+        replacement = r"""var match = (vars['webpage'] || '').match(/report\.body\.tmp\.(\d+)\./);
+                          var index = match ? parseInt(match[1], 10) : 0;"""
+        return bodies, ids, header.replace(original, replacement), footer.replace(original, replacement), paper
+
     def _artwork_guard(self, report_ref, ids):
         report = self._get_report(report_ref)
         if report.report_name.startswith(PREFIX):
