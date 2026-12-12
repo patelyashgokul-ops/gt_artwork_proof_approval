@@ -9,6 +9,21 @@ export class ArtworkDashboard extends Component {
     static template = "gt_artwork_proof_approval.Dashboard";
     props = useProps(standardActionServiceProps);
 
+    icons = {
+        "files-o": "M8 3h9l4 4v11H8z M16 3v5h5 M4 7v14h12",
+        pencil: "M4 16 16 4l4 4L8 20l-5 1z M13 7l4 4",
+        "clock-o": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2",
+        reply: "M10 5 3 12l7 7v-4q8-1 11 5-1-11-11-11z",
+        check: "M3 12l6 6L21 5",
+        industry: "M3 21V4h4v9l7-5v5l7-5v13z M7 17h1m4 0h1m4 0h1",
+        calendar: "M3 5h18v16H3z M3 10h18 M7 3v4m10-4v4 M12 13v3m0 2v.1",
+        tasks: "M3 5l2 2 3-4m3 2h10 M3 12l2 2 3-4m3 2h10 M3 19l2 2 3-4m3 2h10",
+        shield: "M12 2 3 6q0 12 9 16 9-4 9-16z M12 8v5m0 3v.2",
+        envelope: "M2 5h20v14H2z M2 5l10 8L22 5",
+        ban: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M6 6l12 12",
+        pause: "M6 4h4v16H6z M14 4h4v16h-4z",
+    };
+
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");

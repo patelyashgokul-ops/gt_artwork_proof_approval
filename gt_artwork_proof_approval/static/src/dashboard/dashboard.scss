@@ -33,8 +33,8 @@
         &[data-tone="danger"] { --accent: #b33049; }
         border-top: 3px solid var(--accent);
     }
-    strong i {
-        font-size: 1.1rem; color: var(--accent); width: 2rem; line-height: 2rem;
+    strong svg {
+        color: var(--accent); padding: 5px;
         border-radius: .6rem; background: color-mix(in srgb, var(--accent) 10%, transparent);
     }
     nav .btn-primary { background: var(--gt-blue); border-color: var(--gt-blue); }

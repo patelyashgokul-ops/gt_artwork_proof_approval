@@ -290,3 +290,62 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         self.assertEqual(self.service().overview({})['designers'][0]['cells'][0], 1)
         for key in ('approved', 'released', 'pending', 'changes', 'failed', 'activities', 'mine', 'blocked'):
             self.assertTrue(self.service().drill({}, key)['views'])
+
+    def test_order_to_completed_binding(self):
+        from unittest.mock import patch
+        order, proof, version = self.linked(approved=False)
+        order.action_confirm()
+        evidence = self.decision(proof, version)
+        self.assertIn(proof.name, evidence.display_name)
+        self.assertTrue(self.render('approval_certificate', evidence.ids, pdf=True).startswith(b'%PDF'))
+        release = proof._release('Checked approved file')
+        self.assertTrue(self.render('production_release', release.ids, pdf=True).startswith(b'%PDF'))
+        job = self.mo(order)
+        job._artwork_associate(proof, self.customer_a, 'Verified sales demand')
+        self.assertEqual(job.with_user(self.users['production'])._artwork_download(), version)
+        before = (proof.write_date, job.write_date, proof.event_ids.ids, proof.approval_ids.ids)
+        self.env.invalidate_all()
+        # No binary descriptor access is allowed even when the ORM cache is cold.
+        field_type = type(version._fields['file_data'])
+        original = field_type.__get__
+
+        def guard(field, record, owner=None):
+            if field.name == 'file_data' and record is not None and record._name == 'gt.artwork.version':
+                raise AssertionError('Dashboard accessed private artwork bytes')
+            return original(field, record, owner)
+
+        with patch.object(field_type, '__get__', guard):
+            self.assertEqual(self.counts()['ready'], 1)
+            self.assertEqual(self.service().drill({}, 'ready')['domain'][0][2], job.ids)
+        self.assertEqual(before, (proof.write_date, job.write_date, proof.event_ids.ids, proof.approval_ids.ids))
+        self.finish(job)
+        self.assertEqual(job.gt_artwork_binding_id.version_id, version)
+        self.assertEqual(self.counts()['ready'], 0)
+        self.assertEqual(self.counts()['released'], 1)
+        self.assertTrue({'artwork_approved', 'release_created', 'manufacturing_artwork_bound',
+                         'released_artwork_downloaded'} <= set(proof.event_ids.mapped('event_type')))
+
+    def test_revision_chain_and_period(self):
+        with freeze_time('2027-02-26 11:00:00'):
+            order, proof, first = self.linked(approved=False)
+            for number in (2, 3):
+                self.decision(proof, proof.current_version_id, 'changes_requested', 'Correct the lettering')
+                self.upload(proof, revision_notes='Correction %d' % number)
+                proof.action_submit()
+        with freeze_time('2027-03-01 11:00:00'):
+            self.decision(proof, proof.current_version_id)
+            release = proof._release('Third version checked')
+            job = self.mo(order)
+            job._artwork_associate(proof, self.customer_a, 'Checked V003')
+            self.assertEqual(job.gt_artwork_version_id.version_number, 3)
+            self.assertEqual(self.service().overview({})['metrics'][0][1], 72)
+            self.assertEqual(self.service().overview({'period': 'last'})['metrics'][7][1], 2)
+            for old in proof.version_ids - proof.current_version_id:
+                self.assertNotEqual(release.version_id, old)
+                self.assertIn(old.state, ('changes_requested', 'superseded'))
+                binding = job.gt_artwork_binding_id
+                self.env.cr.execute('UPDATE gt_artwork_production_binding SET version_id=%s WHERE id=%s', [old.id, binding.id])
+                binding.invalidate_recordset()
+                with self.assertRaises(UserError):
+                    job.action_start()
+                self.assertEqual(self.counts()['blocked'], 1)

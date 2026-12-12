@@ -58,6 +58,14 @@ class ArtworkComment(models.Model):
 
 class ArtworkApproval(models.Model):
     _name = 'gt.artwork.approval'
+    _rec_name = 'proof_reference_snapshot'
+
+    @api.depends('proof_reference_snapshot', 'artwork_version_snapshot', 'decision')
+    def _compute_display_name(self):
+        labels = dict(self._fields['decision']._description_selection(self.env))
+        for record in self:
+            record.display_name = ' · '.join(filter(None, (
+                record.proof_reference_snapshot, record.artwork_version_snapshot, labels.get(record.decision))))
     _description = 'Immutable Artwork Customer Decision'
     _order = 'decision_datetime desc, id desc'
     _check_company_auto = True

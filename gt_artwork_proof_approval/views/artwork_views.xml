@@ -60,7 +60,7 @@
                     <button name="action_upload" type="object" string="Upload New Version" groups="gt_artwork_proof_approval.group_designer,gt_artwork_proof_approval.group_manager" invisible="state not in ['draft', 'in_review', 'changes_requested']"/>
                     <button name="action_submit" type="object" string="Submit for Internal Review" class="oe_highlight" groups="gt_artwork_proof_approval.group_manager" invisible="state != 'draft' or not current_version_id"/>
                     <button name="action_cancel" type="object" string="Cancel" groups="gt_artwork_proof_approval.group_manager" invisible="state not in ['draft', 'in_review', 'changes_requested']"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,in_review,cancelled"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,in_review,changes_requested,approved,released"/>
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name"/></h1><h2><field name="artwork_title" readonly="state != 'draft'"/></h2></div>
@@ -74,7 +74,8 @@
                             <field name="designer_id" readonly="submitted_once or state != 'draft'"/>
                         </group>
                         <group string="Artwork Requirements">
-                            <field name="required_approval_date" readonly="state != 'draft'"/>
+                            <field name="review_deadline" string="Customer Review Deadline" readonly="state != 'draft'"/>
+                            <field name="required_approval_date" string="Internal Target" readonly="state != 'draft'"/>
                             <field name="priority" widget="priority" readonly="state != 'draft'"/>
                             <field name="artwork_description" readonly="state != 'draft'"/>
                         </group>

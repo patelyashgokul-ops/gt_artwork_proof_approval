@@ -7,7 +7,7 @@
             <h1 class="me-auto mb-0">Artwork Dashboard</h1>
             <button class="btn btn-outline-primary" t-att-disabled="this.state.loading" t-on-click="this.clear">Clear Filters</button>
             <button class="btn btn-primary" t-att-disabled="this.state.loading || this.incomplete" t-on-click="this.refresh">
-              <i class="fa fa-refresh me-1" aria-hidden="true"/>Refresh
+              Refresh
             </button>
           </header>
           <p t-if="this.state.loading" role="status">Loading authorized artwork records…</p>
@@ -56,7 +56,9 @@
                 <button t-foreach="d.cards" t-as="card" t-key="card.key" class="gt_tile" t-att-data-tone="card.tone"
                         t-att-title="card.hint" t-on-click="() => this.open(card.key)">
                   <span t-esc="card.title"/>
-                  <strong><i t-attf-class="fa fa-{{card.icon}}" aria-hidden="true"/><t t-esc="card.value"/></strong>
+                  <strong><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path t-att-d="this.icons[card.icon]"/>
+                  </svg><t t-esc="card.value"/></strong>
                 </button>
               </div>
               <div class="gt_pair">
