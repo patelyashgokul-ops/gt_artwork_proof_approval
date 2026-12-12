@@ -345,8 +345,7 @@ first customer submission. Revisions count subsequent submitted versions in
 that round, including unanswered replacements. First pass is the percentage
 of verifiable approved rounds with zero replacements. Gaps in cycle evidence
 are excluded. On-time is the percentage approved on or before the deadline
-using immutable decision-local date and deadline snapshots, available from
-20.0.1.0.0. Prior deadlines are never reconstructed. Samples appear next to
+using immutable decision-local date and deadline snapshots, when captured at approval. Prior deadlines are never reconstructed. Samples appear next to
 rates and averages. An empty denominator displays Not Available.
 
 ### Troubleshooting

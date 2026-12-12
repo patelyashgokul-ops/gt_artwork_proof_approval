@@ -2,6 +2,11 @@
     'name': 'Artwork Proof Approval',
     'version': '20.0.1.0.0',
     'summary': 'Secure artwork approval, production controls, notifications and approval certificates',
+    'description': (
+        'Track artwork versions from sales order to production. Invite named portal reviewers, '
+        'record corrections and approvals, and release verified files for manufacturing. '
+        'Monitor deadlines, production holds and notification failures from the dashboard.'
+    ),
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
     'website': 'mailto:patelyash.gokul@gmail.com',
