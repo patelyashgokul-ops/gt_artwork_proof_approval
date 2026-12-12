@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from pypdf import PdfReader
+from PIL import Image, ImageDraw
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase, HttpCase, new_test_user
@@ -125,7 +126,11 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
 
     def test_pdf_company_branding_long_evidence_and_optional_fields(self):
         self.company_a.logo = BinaryBytes(self.files['png'])
-        self.company_b.logo = BinaryBytes(self.files['jpg'])
+        logo = Image.new('RGB', (120, 40), (150, 40, 80))
+        ImageDraw.Draw(logo).text((12, 12), 'Brand B', fill='white')
+        stream = io.BytesIO()
+        logo.save(stream, format='PNG')
+        self.company_b.logo = BinaryBytes(stream.getvalue())
         customer = self.customer_b
         customer.name = 'Société Épreuve - ' + ('Long customer organization name ' * 6)
         self.product_b.name = 'Packaging product ' + ('long product reference ' * 10)
