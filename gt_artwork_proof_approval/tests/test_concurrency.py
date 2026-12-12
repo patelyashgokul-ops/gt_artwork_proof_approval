@@ -2,8 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import threading
 import uuid
-import faulthandler
-from pathlib import Path
 from unittest.mock import patch
 
 import psycopg2
@@ -21,10 +19,6 @@ from .common import samples, MODULE
 class TestArtworkConcurrency(TransactionCase):
     @mute_logger('odoo.sql_db')
     def test_t33_concurrent_version_allocation(self):
-        trace = (Path(__file__).resolve().parents[1] / '.test/concurrency_stacks.log').open('w')
-        self.addCleanup(trace.close)
-        faulthandler.dump_traceback_later(35, file=trace)
-        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         registry = self.env.registry
         suffix = uuid.uuid4().hex[:10]
         raw = samples()['pdf']
@@ -44,6 +38,7 @@ class TestArtworkConcurrency(TransactionCase):
                 'reviewer_partner_ids': [(6, 0, [portal.partner_id.id])],
                 'partner_id': customer.id, 'artwork_title': 'Concurrent synthetic uploads'})
             uid, proof_id, company_id = manager.id, proof.id, company.id
+            customer_id = customer.id
             cr.commit()
         barrier = threading.Barrier(2)
 
@@ -54,6 +49,21 @@ class TestArtworkConcurrency(TransactionCase):
         for cursor in cursors:
             api.Environment(cursor, uid, {'allowed_company_ids': [company_id]})
             self.addCleanup(cursor.close)
+
+        def create_proof(cr):
+            env = api.Environment(cr, uid, {'allowed_company_ids': [company_id]})
+            barrier.wait(timeout=20)
+            record = env['gt.artwork.proof'].create({
+                'partner_id': customer_id, 'artwork_title': 'Concurrent reference'})
+            reference = record.name
+            cr.commit()
+            return reference
+
+        with patch.object(type(registry), '_lock', threading.RLock()):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                references = list(pool.map(create_proof, cursors))
+        self.assertTrue(all(references))
+        self.assertEqual(len(set(references)), 2)
 
         def worker(cr):
             collided = False

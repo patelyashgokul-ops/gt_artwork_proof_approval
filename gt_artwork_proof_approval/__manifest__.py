@@ -1,10 +1,11 @@
 {
     'name': 'Artwork Proof Approval',
-    'version': '20.0.5.0.0',
+    'version': '20.0.1.0.0',
     'summary': 'Secure artwork approval, production controls, notifications and approval certificates',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
     'website': 'mailto:patelyash.gokul@gmail.com',
+    'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Artwork%20Proof%20Approval',
     'category': 'Sales',
     'license': 'OPL-1',
     'price': 149.0,
