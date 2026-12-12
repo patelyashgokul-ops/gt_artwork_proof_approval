@@ -344,8 +344,14 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
         for role in ('user', 'designer', 'manager'):
             model = self.as_role('gt.artwork.notification', role)
             result = model.get_views([(self.env.ref(MODULE+'notification_list').id, 'list'),
-                                      (self.env.ref(MODULE+'notification_form').id, 'form')])
+                                      (self.env.ref(MODULE+'notification_form').id, 'form'),
+                                      (self.env.ref(MODULE+'notification_search').id, 'search')])
             self.assertIn('state', str(result))
+            self.assertIn('next_retry_at', str(result))
+            proof_view = self.as_role('gt.artwork.proof', role).get_view(self.env.ref(MODULE+'view_proof_form').id, 'form')
+            architecture = etree.fromstring(proof_view['arch'])
+            for action in ('action_notifications', 'action_audit_events', 'action_certificates', 'action_production_releases'):
+                self.assertTrue(architecture.xpath(f'//button[@name="{action}"]'))
         self.assertEqual(self.env.ref(MODULE+'cron_artwork_notifications').interval_type, 'hours')
         for name in ('report_approval_certificate', 'report_production_release', 'report_revision_history'):
             self.assertFalse(self.env.ref(MODULE+name).attachment_use)
