@@ -280,6 +280,8 @@ class ArtworkReview(models.Model):
                     'artwork_version_snapshot': version.name, 'file_name_snapshot': version.file_name,
                     'file_mimetype_snapshot': version.file_mimetype, 'file_size_snapshot': version.file_size,
                     'file_checksum_snapshot': version.file_checksum, 'decision_datetime': now,
+                    'deadline_snapshot': proof.review_deadline,
+                    'local_decision_date': proof.company_id._artwork_today(now),
                     'approval_statement_snapshot': STATEMENT if operation == 'approved' else 'Customer requested corrections.',
                     'customer_note': note, 'correction_reason': note if operation == 'changes_requested' else False}
                 result = self.env['gt.artwork.approval']._record_decision(values)

@@ -1,6 +1,6 @@
 {
     'name': 'Artwork Proof Approval',
-    'version': '20.0.4.0.0',
+    'version': '20.0.5.0.0',
     'summary': 'Secure artwork approval, production controls, notifications and approval certificates',
     'author': 'Golok Technology',
     'maintainer': 'Golok Technology',
@@ -21,6 +21,7 @@
         'security/notification_rules.xml', 'data/notifications.xml',
         'reports/artwork_reports.xml', 'views/notification_views.xml', 'views/report_views.xml',
     ],
+    'assets': {'web.assets_backend': ['gt_artwork_proof_approval/static/src/dashboard/*']},
     'application': True,
     'installable': True,
 }

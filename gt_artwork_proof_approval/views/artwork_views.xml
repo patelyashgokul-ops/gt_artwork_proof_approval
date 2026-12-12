@@ -5,7 +5,7 @@
             <list decoration-muted="state == 'cancelled'">
                 <field name="name"/><field name="artwork_title"/><field name="partner_id"/>
                 <field name="current_version_id"/><field name="responsible_id"/><field name="designer_id"/>
-                <field name="required_approval_date"/><field name="priority" widget="priority"/>
+                <field name="review_deadline"/><field name="required_approval_date" optional="hide"/><field name="priority" widget="priority"/>
                 <field name="state" widget="badge"/><field name="company_id" groups="base.group_multi_company"/>
             </list>
         </field>
@@ -21,9 +21,20 @@
                 <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
                 <filter name="in_review" string="In Review" domain="[('state', '=', 'in_review')]"/>
                 <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
-                <filter name="overdue" string="Overdue" domain="[('required_approval_date', '&lt;', context_today().strftime('%Y-%m-%d')), ('state', 'in', ['draft', 'in_review'])]"/>
+                <filter name="changes" string="Changes Requested" domain="[('state','=','changes_requested')]"/>
+                <filter name="approved" string="Approved" domain="[('state','=','approved')]"/>
+                <filter name="released" string="Released" domain="[('state','=','released')]"/>
+                <filter name="overdue" string="Overdue" domain="[('review_overdue','=',True)]"/>
                 <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
-                <group><filter name="by_state" string="State" context="{'group_by': 'state'}"/>
+                <field name="product_id"/>
+                <group>
+                    <filter name="by_customer" string="Customer" context="{'group_by':'partner_id'}"/>
+                    <filter name="by_owner" string="Responsible" context="{'group_by':'responsible_id'}"/>
+                    <filter name="by_company" string="Company" context="{'group_by':'company_id'}"/>
+                    <filter name="by_product" string="Product" context="{'group_by':'product_id'}"/>
+                    <filter name="by_deadline" string="Review Deadline" context="{'group_by':'review_deadline'}"/>
+                    <filter name="by_release" string="Production Release" context="{'group_by':'release_id'}"/>
+                    <filter name="by_state" string="State" context="{'group_by': 'state'}"/>
                     <filter name="by_designer" string="Designer" context="{'group_by': 'designer_id'}"/></group>
             </search>
         </field>
@@ -77,7 +88,7 @@
                     <notebook>
                         <page string="Version History"><field name="version_ids" readonly="1">
                             <list create="false" delete="false"><field name="name"/><field name="file_name"/>
-                                <field name="revision_notes"/><field name="uploaded_by"/><field name="uploaded_at"/>
+                                <field name="file_mimetype" optional="hide"/><field name="file_size" optional="hide"/><field name="submitted_at" optional="show"/><field name="revision_notes"/><field name="uploaded_by"/><field name="uploaded_at"/>
                                 <field name="state" widget="badge"/><field name="is_current"/><field name="is_locked"/>
                             </list>
                         </field></page>

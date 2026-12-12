@@ -75,6 +75,7 @@
         <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
         <filter name="queued" string="Queued" domain="[('state', '=', 'queued')]"/>
         <filter name="sent" string="Sent" domain="[('state', '=', 'sent')]"/>
+        <filter name="retry_required" string="Retry Required" domain="[('state','=','failed'),('attempt_count','&lt;',4)]"/>
         <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
         <filter name="skipped" string="Skipped" domain="[('state', '=', 'skipped')]"/>
         <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>

@@ -125,7 +125,7 @@
                 <filter name="artwork_pending" string="Approval Pending" domain="[('gt_artwork_status', 'in', ['approval_pending', 'changes_requested', 'revision_pending', 'proof_missing'])]"/>
                 <filter name="artwork_release_pending" string="Release Pending" domain="[('gt_artwork_status', '=', 'release_missing')]"/>
                 <filter name="artwork_ready" string="Artwork Ready" domain="[('gt_artwork_ready', '=', True), ('gt_artwork_required', '=', True)]"/>
-                <filter name="artwork_blocked" string="Production Blocked" domain="[('gt_artwork_required', '=', True), ('gt_artwork_ready', '=', False)]"/>
+                <filter name="artwork_blocked" string="Production Blocked" domain="[('state','not in',['done','cancel']),('gt_artwork_required', '=', True), ('gt_artwork_ready', '=', False)]"/>
                 <filter name="artwork_hold" string="Artwork Hold" domain="[('gt_artwork_hold', '=', True)]"/>
                 <filter name="artwork_integrity" string="Integrity Failure" domain="[('gt_artwork_status', '=', 'file_integrity_failure')]"/>
             </xpath>
@@ -237,7 +237,7 @@
         <field name="domain">[('gt_artwork_required', '=', True), ('gt_artwork_ready', '=', False), ('state', 'not in', ['done', 'cancel'])]</field>
     </record>
     <menuitem id="menu_releases" name="Production Releases" parent="menu_artwork_root" action="action_releases" sequence="30" groups="group_user,group_designer,group_manager"/>
-    <menuitem id="menu_blocked_production" name="Blocked Production" parent="menu_artwork_root" action="action_blocked_production" sequence="40" groups="group_manager"/>
+    <menuitem id="menu_blocked_production" name="Blocked Production" parent="menu_artwork_root" action="action_blocked_production" sequence="40" groups="group_manager,group_production"/>
     <record id="production_artwork_list" model="ir.ui.view">
         <field name="name">mrp.production.artwork.list</field>
         <field name="model">mrp.production</field>

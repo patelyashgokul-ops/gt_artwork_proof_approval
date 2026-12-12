@@ -154,7 +154,7 @@ class Production(models.Model):
         return self.env['gt.artwork.production.hold'].sudo().search([
             ('production_id', '=', self.id), ('resolution_ids', '=', False)])
 
-    def _artwork_result(self, integrity=False, ignore_hold=False, historical=False):
+    def _artwork_result(self, integrity=False, ignore_hold=False, historical=False, recorded=None):
         self.ensure_one()
         job = self.sudo()
         sources = job._artwork_sources()
@@ -166,7 +166,8 @@ class Production(models.Model):
             job.gt_artwork_partner_id or (sources.order_id.partner_id if len(sources) == 1 else None),
             sources if len(sources) == 1 else None,
             release=job.gt_artwork_release_id if job.gt_artwork_binding_id else None,
-            binding=job.gt_artwork_binding_id, hold=bool(job._artwork_open_holds()) and not ignore_hold,
+            binding=job.gt_artwork_binding_id, hold=(job.id in recorded['holds'] if recorded is not None else bool(job._artwork_open_holds())) and not ignore_hold,
+            recorded=recorded,
             integrity=integrity, historical=historical)
         if required and len(sources) > 1:
             result.update(ready=False, code='source_ambiguous', explanation='Multiple sales demands require standard Odoo order separation before artwork production.')

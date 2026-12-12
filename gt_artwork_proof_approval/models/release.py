@@ -126,7 +126,7 @@ class Readiness(models.AbstractModel):
 
     @api.model
     def _evaluate(self, required, proof, company, product, partner=None, line=None,
-                  release=None, binding=None, hold=False, integrity=False, need_release=True, historical=False):
+                  release=None, binding=None, hold=False, integrity=False, need_release=True, historical=False, recorded=None):
         result = dict(required=bool(required), ready=False, code='', explanation='',
                       proof=proof, version=proof.approved_version_id, release=release or proof.release_id)
 
@@ -156,7 +156,10 @@ class Readiness(models.AbstractModel):
         if not version or (not historical and proof.state not in ('approved', 'released')):
             return block('revision_pending' if proof.last_approved_version_id else 'approval_pending',
                          'Revision Pending: fresh customer approval required.' if proof.last_approved_version_id else 'Pending Customer Approval')
-        approval = self.env['gt.artwork.approval'].sudo().search([
+        if recorded is not None:
+            approval = recorded['approvals'].get((proof.id, version.id, proof.approval_cycle))
+        else:
+            approval = self.env['gt.artwork.approval'].sudo().search([
             ('proof_id', '=', proof.id), ('version_id', '=', version.id), ('decision', '=', 'approved'),
             ('approval_cycle', '=', binding.approval_cycle if historical and binding else proof.approval_cycle)], limit=1)
         if (not approval or version.proof_id != proof or version.company_id != company or
@@ -185,7 +188,9 @@ class Readiness(models.AbstractModel):
                 return block('version_mismatch', 'The manufacturing binding does not match the authorized production release. Controlled rebinding is required.')
             checksums.append(binding.file_checksum_snapshot)
         try:
-            if not integrity:
+            if recorded is not None and version.id in recorded['incidents']:
+                return block('file_integrity_failure', 'Recorded integrity failure. Ask a manager to verify the restored file.')
+            if not integrity and recorded is None:
                 # UI and search results also detect byte corruption, without
                 # notifications or audit writes during computed evaluation.
                 binary = version.with_context(bin_size=False).file_data

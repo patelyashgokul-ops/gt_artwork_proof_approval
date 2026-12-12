@@ -15,7 +15,7 @@ class TestArtworkFoundation(ArtworkFixtures, TransactionCase):
     def test_t01_installation(self):
         module = self.env['ir.module.module'].search([('name', '=', 'gt_artwork_proof_approval')])
         self.assertEqual(module.state, 'installed')
-        self.assertEqual(module.latest_version, '20.0.4.0.0')
+        self.assertEqual(module.latest_version, '20.0.5.0.0')
 
     def test_t02_request(self):
         proof = self.proof()
