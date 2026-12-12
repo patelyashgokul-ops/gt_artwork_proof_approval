@@ -1,7 +1,6 @@
 """Real QWeb/PDF generation and HTTP authorization. No interactive browser."""
 import io
 import json
-from pathlib import Path
 
 from pypdf import PdfReader
 from PIL import Image, ImageDraw
@@ -14,7 +13,6 @@ from odoo.tools import config
 from .test_production import ProductionFixtures
 from .common import MODULE
 
-EVIDENCE = Path(__file__).resolve().parents[1] / '.test'
 
 
 class ReportHelpers(ProductionFixtures):
@@ -41,7 +39,6 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         _, proof, version = self.linked()
         approval = proof.approval_ids
         pdf = self.render('approval_certificate', approval.ids, pdf=True)
-        (EVIDENCE/'approval_certificate.pdf').write_bytes(pdf)
         text = '\n'.join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
         for value in ('Artwork Approval Certificate', approval.approver_name_snapshot,
                       approval.file_name_snapshot, approval.customer_name_snapshot, 'UTC'):
@@ -80,7 +77,6 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         job, proof, version = self.bound()
         release = proof.release_id
         pdf = self.render('production_release', release.ids, pdf=True)
-        (EVIDENCE/'production_release.pdf').write_bytes(pdf)
         text = '\n'.join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
         self.assertIn(release.name, text)
         self.assertIn(job.name, text)
@@ -103,7 +99,6 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         version.write({'file_name': 'Artwork_' + ('long_customer_product_reference_' * 5) + 'épreuve_包装.png',
                        'revision_notes': ('Épreuve: customer correction <script>alert(1)</script>\n' * 35)})
         pdf = self.render('revision_history', proof.ids, pdf=True)
-        (EVIDENCE/'revision_history_long.pdf').write_bytes(pdf)
         reader = PdfReader(io.BytesIO(pdf))
         self.assertGreaterEqual(len(reader.pages), 3)
         for index, page in enumerate(reader.pages, 1):
@@ -150,7 +145,6 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         decision = self.env['gt.artwork.proof'].with_user(reviewer).with_context(allowed_company_ids=self.company_b.ids)._customer_response(
             proof.id, version.id, proof.approval_cycle, 'approved', text='Épreuve approved.\nSecond line of customer evidence.', confirmed=True)
         pdf = self.render('approval_certificate', decision.ids, role='manager_b', pdf=True)
-        (EVIDENCE/'approval_certificate_company_b_long.pdf').write_bytes(pdf)
         text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
         self.assertIn('Société', text)
         self.assertIn(self.company_b.name, text)
@@ -161,8 +155,8 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         with self.assertRaises(AccessError):
             self.render('approval_certificate', decision.ids)
         _, company_a_proof, _ = self.linked()
-        (EVIDENCE/'approval_certificate_company_a_logo.pdf').write_bytes(
-            self.render('approval_certificate', company_a_proof.approval_ids.ids, pdf=True))
+        branded = self.render('approval_certificate', company_a_proof.approval_ids.ids, pdf=True)
+        self.assertIn(self.company_a.name, PdfReader(io.BytesIO(branded)).pages[0].extract_text())
 
     def test_t59_t60_batch_report_security(self):
         job, proof, _ = self.bound()

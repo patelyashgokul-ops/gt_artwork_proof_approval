@@ -728,6 +728,16 @@ class TestArtworkProduction(ProductionFixtures, TransactionCase):
         production_b = job_b.create({'product_id': self.product_b.id, 'product_qty': 1})
         production_b.action_confirm()
         production_b._artwork_associate(proof_b, self.customer_b, 'Company B binding')
+        for role, own, foreign in (('manager', proof, proof_b), ('manager_b', proof_b, proof)):
+            board = self.as_role('gt.artwork.dashboard', role)
+            self.assertEqual(board.overview({})['total'], 1)
+            self.assertEqual(board.drill({}, 'total')['domain'][0][2], own.ids)
+            notices = self.as_role('gt.artwork.notification', role)
+            self.assertTrue(notices.search_count([('proof_id', '=', own.id)]))
+            self.assertFalse(notices.search_count([('proof_id', '=', foreign.id)]))
+            with self.assertRaises(AccessError):
+                self.as_role('ir.actions.report', role)._render_qweb_html(
+                    MODULE + 'report_approval_certificate', foreign.approval_ids.ids)
         with self.assertRaises(AccessError):
             production_b.with_user(self.users['production']).with_context(allowed_company_ids=self.company_a.ids)._artwork_download()
         with self.assertRaises(AccessError):
