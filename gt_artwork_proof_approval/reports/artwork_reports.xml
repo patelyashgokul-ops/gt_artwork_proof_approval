@@ -26,7 +26,7 @@
   </record>
   <template id="evidence_style">
     <style>
-      .artwork-evidence {font-family: 'DejaVu Sans', Arial, sans-serif; font-size:11px; color:#243247; line-height:1.5;}
+      .artwork-evidence {font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', 'DejaVu Sans', Arial, sans-serif; font-size:11px; color:#243247; line-height:1.5;}
       .artwork-evidence h1 {font-size:25px; color:#254f70; margin-bottom:8px;}
       .artwork-evidence h2 {font-size:15px; margin-top:22px; border-bottom:1px solid #d5dde5; padding-bottom:6px;}
       .artwork-evidence table {width:100%; table-layout:fixed; border-collapse:collapse; margin:10px 0;}
