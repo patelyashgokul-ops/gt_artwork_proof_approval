@@ -259,6 +259,26 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
         self.assertEqual(n.mail_id.state, 'exception')
         self.assertEqual(n.attempt_ids.state, 'failed')
 
+    def test_transport_revalidates_obsolete_manually_requeued_mail(self):
+        proof, version = self.clock_proof()
+        notification = self.records(proof, 'review_invitation')
+        mail = notification.mail_id
+        self.respond(proof, version)
+        mail.sudo().write({'state': 'outgoing'})
+        with self.mock_mail_gateway():
+            mail.send()
+        self.assertEqual(mail.state, 'cancel')
+        self.assertFalse(self._mails)
+
+    def test_transport_rejects_changed_recipient(self):
+        proof, _ = self.clock_proof()
+        notification = self.records(proof, 'review_invitation')
+        notification.mail_id.write({'email_to': 'unrelated@example.test'})
+        with self.mock_mail_gateway():
+            notification.mail_id.send()
+        self.assertEqual(notification.state, 'cancelled')
+        self.assertFalse(self._mails)
+
     def test_t35_t36_t39_failure_retry(self):
         proof, _ = self.clock_proof()
         n = self.records(proof, 'review_invitation')

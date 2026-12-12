@@ -134,7 +134,7 @@ class Notification(models.Model):
                     raise UserError('Configure an operational company sender or the Odoo default sender.')
                 # Never force-send or attach artwork. This transaction only queues mail.
                 mail_id = template.sudo().with_context(lang=partner.lang or 'en_US').send_mail(self.id,
-                    force_send=False, email_values={'email_to': email, 'email_from': sender, 'recipient_ids': [(5,)],
+                    force_send=False, email_values={'email_to': email, 'email_from': sender, 'email_cc': False, 'recipient_ids': [(5,)],
                         'auto_delete': False, 'attachment_ids': [(5,)]})
                 self._update({'mail_id': mail_id, 'state': 'queued', 'queued_at': now,
                     'failure_reason': False, 'next_retry_at': False})
@@ -441,6 +441,17 @@ class Mail(models.Model):
             proof.with_context(allowed_company_ids=[proof.company_id.id])._lock()
             self.env['gt.artwork.notification']._cancel_obsolete(proof)
         records._lock_recipients()
+        for record in records:
+            mail = record.mail_id
+            if mail.state != 'outgoing':
+                continue
+            unchanged = (email_normalize(mail.email_to or '') == record.recipient_email_snapshot
+                and email_normalize(record.recipient_partner_id.email or '') == record.recipient_email_snapshot
+                and not mail.email_cc and not mail.recipient_ids and not mail.attachment_ids)
+            if record.state != 'queued' or not record._relevant() or not unchanged:
+                mail.sudo().write({'state': 'cancel'})
+                if record.state != 'sent':
+                    record._update({'state': 'cancelled', 'failure_reason': 'Queued message is obsolete or differs from the authorized recipient and attachment policy.'})
         eligible = self.filtered(lambda mail: mail.state == 'outgoing')
         # Odoo temporarily marks in-flight messages as exception. Synchronize at
         # the postprocessing boundary, before its optional per-message commit.
