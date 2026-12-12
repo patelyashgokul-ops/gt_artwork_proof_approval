@@ -62,7 +62,9 @@ class ReportGuard(models.Model):
         original = "var index = vars['webpage'].split('.', 4)[3];"
         replacement = r"""var match = (vars['webpage'] || '').match(/report\.body\.tmp\.(\d+)\./);
                           var index = match ? parseInt(match[1], 10) : 0;"""
-        return bodies, ids, header.replace(original, replacement), footer.replace(original, replacement), paper
+        # QWeb returns Markup; its replace() escapes the search string's quotes.
+        # These are trusted generated documents, so use ordinary text replacement.
+        return bodies, ids, str(header).replace(original, replacement), str(footer).replace(original, replacement), paper
 
     def _artwork_guard(self, report_ref, ids):
         report = self._get_report(report_ref)
