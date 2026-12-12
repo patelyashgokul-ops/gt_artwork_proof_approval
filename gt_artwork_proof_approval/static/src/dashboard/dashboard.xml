@@ -1,0 +1,139 @@
+<templates>
+  <t t-name="gt_artwork_proof_approval.Dashboard">
+    <div class="o_action gt_artwork_dashboard">
+      <div class="o_content overflow-auto">
+        <main>
+          <header class="d-flex align-items-center gap-2 flex-wrap mb-3">
+            <h1 class="me-auto mb-0">Artwork Dashboard</h1>
+            <button class="btn btn-outline-primary" t-att-disabled="this.state.loading" t-on-click="this.clear">Clear Filters</button>
+            <button class="btn btn-primary" t-att-disabled="this.state.loading || this.incomplete" t-on-click="this.refresh">
+              <i class="fa fa-refresh me-1" aria-hidden="true"/>Refresh
+            </button>
+          </header>
+          <p t-if="this.state.loading" role="status">Loading authorized artwork records…</p>
+          <div t-elif="this.state.error" class="alert alert-warning" role="alert">
+            <span t-if="this.state.error === 'access'">Access unavailable. Check company selection and artwork permissions.</span>
+            <span t-else="">Could not load artwork data. Check your connection or clear the filters.</span>
+            <button class="btn btn-link" t-on-click="this.refresh">Retry</button>
+          </div>
+          <t t-else="">
+            <t t-set="d" t-value="this.state.data"/>
+            <t t-set="f" t-value="this.state.filters"/>
+            <section class="gt_filters">
+              <label t-foreach="d.options" t-as="opt" t-key="opt.key">
+                <t t-esc="opt.title"/>
+                <select class="form-select" t-on-change="(ev) => this.change(opt.key, ev)">
+                  <option value="">All</option>
+                  <option t-foreach="opt.choices" t-as="choice" t-key="choice[0]" t-att-value="choice[0]"
+                          t-att-selected="f[opt.key] === choice[0]" t-esc="choice[1]"/>
+                </select>
+              </label>
+              <t t-if="d.manager">
+                <label>Performance period
+                  <select class="form-select" t-on-change="(ev) => this.change('period', ev)">
+                    <option value="month" t-att-selected="!f.period || f.period === 'month'">This Month</option>
+                    <option value="week" t-att-selected="f.period === 'week'">This Week</option>
+                    <option value="last" t-att-selected="f.period === 'last'">Last Month</option>
+                    <option value="quarter" t-att-selected="f.period === 'quarter'">This Quarter</option>
+                    <option value="custom" t-att-selected="f.period === 'custom'">Custom Range</option>
+                  </select>
+                </label>
+                <t t-if="f.period === 'custom'">
+                  <label>From<input type="date" class="form-control" t-att-value="f.start" t-on-change="(ev) => this.change('start', ev)"/></label>
+                  <label>Through<input type="date" class="form-control" t-att-value="f.end" t-on-change="(ev) => this.change('end', ev)"/></label>
+                </t>
+              </t>
+            </section>
+            <p t-if="this.incomplete" role="status">Choose a start and end date in order.</p>
+            <t t-else="">
+              <p t-if="d.internal &amp;&amp; !d.total" class="alert alert-info">No matching proofs. Clear filters or ask an artwork owner to create the first proof.</p>
+              <nav aria-label="Quick Actions" class="d-flex flex-wrap gap-2 mb-3">
+                <button t-foreach="d.quick" t-as="a" t-key="a.key" class="btn btn-secondary"
+                        t-on-click="() => this.open(a.key)" t-esc="a.title"/>
+              </nav>
+              <h2>Operational overview</h2>
+              <div class="gt_grid mb-3">
+                <button t-foreach="d.cards" t-as="card" t-key="card.key" class="gt_tile"
+                        t-att-title="card.hint" t-on-click="() => this.open(card.key)">
+                  <span t-esc="card.title"/>
+                  <strong><i t-att-class="'fa fa-' + card.icon + ' text-' + card.tone" aria-hidden="true"/><t t-esc="card.value"/></strong>
+                </button>
+              </div>
+              <div class="gt_pair">
+                <section t-if="d.internal">
+                  <h2>Artwork status distribution</h2>
+                  <button t-foreach="d.chart" t-as="s" t-key="s.key" class="gt_bar" t-on-click="() => this.open(s.key)">
+                    <span t-esc="s.title"/><progress t-att-max="d.total || 1" t-att-value="s.value" t-att-aria-label="s.title"/><b t-esc="s.value"/>
+                  </button>
+                  <p>Overdue reviews are included in In Review.</p>
+                </section>
+                <section t-if="d.manager">
+                  <h2>Approval performance</h2>
+                  <p>Decisions and releases in the selected company-local period. Missing submission or deadline evidence reduces sample size.</p>
+                  <div t-foreach="d.metrics" t-as="m" t-key="m_index" class="d-flex justify-content-between gap-2 py-1">
+                    <span t-esc="m[0]"/><b><t t-if="m[1] === null">Not Available</t><t t-else="" t-esc="m[1]"/>
+                      <small t-if="m[2] !== null"> (n=<t t-esc="m[2]"/>)</small></b>
+                  </div>
+                </section>
+              </div>
+              <t t-if="d.manager">
+                <section t-foreach="['customers','designers']" t-as="kind" t-key="kind">
+                  <t t-set="customer" t-value="kind === 'customers'"/>
+                  <h2 t-if="customer">Customer approval analysis</h2><h2 t-else="">Designer workload</h2>
+                  <p>Top 10 by overdue reviews, then volume. Overdue dates measure customer response.</p>
+                  <div class="table-responsive">
+                    <table class="table align-middle">
+                      <thead><tr><th t-if="customer">Customer</th><th t-else="">Designer</th>
+                        <th>Proofs</th><th>In review</th><th>Overdue</th>
+                        <t t-if="customer"><th>Approvals</th><th>Avg hours</th><th>Avg revisions</th><th>First pass %</th><th>Sample</th></t>
+                        <t t-else=""><th>Draft</th><th>Corrections</th><th>Activities</th></t>
+                      </tr></thead>
+                      <tbody><tr t-foreach="customer ? this.customers : d.designers" t-as="row" t-key="row.key">
+                        <td><button class="btn btn-link p-0" t-on-click="() => this.open(row.key)" t-esc="row.title"/></td>
+                        <td t-foreach="row.cells" t-as="cell" t-key="cell_index"><t t-if="cell === null">Not Available</t><t t-else="" t-esc="cell"/></td>
+                      </tr></tbody>
+                    </table>
+                  </div>
+                  <button t-if="customer" class="btn btn-secondary me-2" t-on-click="() => this.state.sort = this.state.sort === 2 ? 0 : 2">Toggle volume / overdue sort</button>
+                  <button class="btn btn-link" t-on-click="() => this.open('total')">All matching proofs</button>
+                </section>
+              </t>
+              <section t-if="d.manufacturing">
+                <h2>Production readiness</h2>
+                <p>Recorded metadata only. Holds can overlap blocked orders. Files are verified again before execution.</p>
+                <div class="d-flex flex-wrap gap-2">
+                  <button t-foreach="d.production" t-as="item" t-key="item.key" class="btn btn-outline-primary" t-on-click="() => this.open(item.key)">
+                    <t t-esc="item.title"/> · <b t-esc="item.value"/>
+                  </button>
+                </div>
+                <h3 class="mt-3">Blocked orders by planned start (UTC)</h3>
+                <p t-if="!d.blocked.length">No blocked orders in this selection.</p>
+                <button t-foreach="d.blocked" t-as="job" t-key="job.key" class="gt_row" t-on-click="() => this.open(job.key)">
+                  <b t-esc="job.title"/> · <t t-esc="job.product"/> · <t t-esc="job.reference"/> <t t-esc="job.version"/>
+                  <span t-esc="job.advice"/><small><t t-esc="job.date"/> · <t t-esc="job.owner"/></small>
+                </button>
+              </section>
+              <div class="gt_pair" t-if="d.manager">
+                <section>
+                  <h2>Operational exceptions</h2>
+                  <p t-if="!d.problems.length">No proof exceptions recorded.</p>
+                  <button t-foreach="d.problems" t-as="p" t-key="p.key" class="gt_row" t-on-click="() => this.open(p.key)">
+                    <b t-esc="p.title"/> · <t t-esc="p.reference"/><span t-esc="p.advice"/>
+                    <small><t t-esc="p.owner"/> · <t t-esc="p.date"/> UTC</small>
+                  </button>
+                </section>
+                <section>
+                  <h2>Recent activity</h2>
+                  <p t-if="!d.feed.length">No recorded activity.</p>
+                  <button t-foreach="d.feed" t-as="a" t-key="a.key" class="gt_row" t-on-click="() => this.open(a.key)">
+                    <b t-esc="a.title"/> · <t t-esc="a.reference"/><span><t t-esc="a.actor"/> · <t t-esc="a.date"/> UTC</span>
+                  </button>
+                </section>
+              </div>
+            </t>
+          </t>
+        </main>
+      </div>
+    </div>
+  </t>
+</templates>
