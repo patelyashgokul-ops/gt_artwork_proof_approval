@@ -290,6 +290,10 @@ class TestNotifications(ReviewFixtures, TransactionCase, MockEmail):
             n.mail_id.write({'state': 'exception', 'failure_reason': 'Synthetic SMTP failure'})
         self.assertEqual(n.state, 'failed')
         old_mail = n.mail_id
+        # A separate button request has no cached transport state.
+        self.env.invalidate_all()
+        with self.assertRaises(AccessError):
+            old_mail.with_user(self.users['manager']).check_access('read')
         with freeze_time('2027-01-17'):
             n.with_user(self.users['manager']).with_context(allowed_company_ids=self.company_a.ids).action_retry()
         self.assertEqual(n.state, 'queued')

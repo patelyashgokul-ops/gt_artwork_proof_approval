@@ -383,10 +383,13 @@ class Notification(models.Model):
                 raise UserError('Three retries exhausted. Administrator review is required.')
             if record.next_retry_at and record.next_retry_at > fields.Datetime.now():
                 raise UserError('Wait until the next retry time.')
-            if record.mail_id:
-                if record.mail_id.state == 'sent':
+            # Artwork managers cannot read the outgoing queue. Only inspect
+            # the mail linked to this authorized, eligible retry.
+            previous_mail = record.mail_id.sudo()
+            if previous_mail:
+                if previous_mail.state == 'sent':
                     raise UserError('Already sent to mail transport.')
-                record.mail_id.sudo().write({'state': 'cancel'})
+                previous_mail.write({'state': 'cancel'})
             record._queue()
         return True
 
