@@ -48,15 +48,15 @@
             <t t-else="">
               <p t-if="d.internal &amp;&amp; !d.total" class="alert alert-info">No matching proofs. Clear filters or ask an artwork owner to create the first proof.</p>
               <nav aria-label="Quick Actions" class="d-flex flex-wrap gap-2 mb-3">
-                <button t-foreach="d.quick" t-as="a" t-key="a.key" class="btn btn-secondary"
+                <button t-foreach="d.quick" t-as="a" t-key="a.key" t-att-class="a.key === 'create' ? 'btn btn-primary' : 'btn btn-secondary'"
                         t-on-click="() => this.open(a.key)" t-esc="a.title"/>
               </nav>
               <h2>Operational overview</h2>
               <div class="gt_grid mb-3">
-                <button t-foreach="d.cards" t-as="card" t-key="card.key" class="gt_tile"
+                <button t-foreach="d.cards" t-as="card" t-key="card.key" class="gt_tile" t-att-data-tone="card.tone"
                         t-att-title="card.hint" t-on-click="() => this.open(card.key)">
                   <span t-esc="card.title"/>
-                  <strong><i t-att-class="'fa fa-' + card.icon + ' text-' + card.tone" aria-hidden="true"/><t t-esc="card.value"/></strong>
+                  <strong><i t-attf-class="fa fa-{{card.icon}}" aria-hidden="true"/><t t-esc="card.value"/></strong>
                 </button>
               </div>
               <div class="gt_pair">

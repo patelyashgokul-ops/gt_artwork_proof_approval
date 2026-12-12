@@ -6,7 +6,7 @@
     h2 { font-size: 1.25rem; margin-bottom: 1rem; }
     h3 { font-size: 1.1rem; }
     section, .gt_tile {
-        background: var(--body-bg, var(--o-view-background-color, white));
+        background: var(--o-view-background-color, var(--card-bg, #fff));
         color: inherit; border: 1px solid var(--border-color, #d7dfe8);
         border-radius: 12px; padding: 1rem; min-width: 0;
         box-shadow: 0 3px 10px rgba(20, 42, 80, .05);
@@ -16,12 +16,31 @@
     .gt_filters { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 155px), 1fr)); }
     label { min-width: 0; font-weight: 500; }
     select, input { margin-top: .35rem; }
-    .gt_grid { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 195px), 1fr)); }
+    .gt_grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    @media (max-width: 1350px) { .gt_grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 945px) { .gt_grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 660px) { .gt_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 360px) { .gt_grid { grid-template-columns: 1fr; } }
     .gt_pair { grid-template-columns: repeat(auto-fit, minmax(Min(100%, 380px), 1fr)); }
     .gt_tile { text-align: start; display: flex; flex-direction: column; justify-content: space-between; }
     .gt_tile:hover, button:focus-visible { outline: 2px solid var(--gt-blue); }
     strong { display: flex; align-items: center; gap: .85rem; font-size: 1.8rem; margin-top: .5rem; }
-    strong i { font-size: 1.2rem; }
+    .gt_tile {
+        --accent: var(--gt-blue);
+        &[data-tone="secondary"] { --accent: #627488; }
+        &[data-tone="warning"] { --accent: #b35b08; }
+        &[data-tone="success"] { --accent: #087965; }
+        &[data-tone="danger"] { --accent: #b33049; }
+        border-top: 3px solid var(--accent);
+    }
+    strong i {
+        font-size: 1.1rem; color: var(--accent); width: 2rem; line-height: 2rem;
+        border-radius: .6rem; background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    nav .btn-primary { background: var(--gt-blue); border-color: var(--gt-blue); }
+    @media (prefers-color-scheme: dark) {
+        section, .gt_tile { background: var(--body-bg); }
+    }
     .gt_row, .gt_bar {
         text-align: start; display: block; width: 100%; border: 0; color: inherit;
         background: transparent; padding: .65rem .25rem;

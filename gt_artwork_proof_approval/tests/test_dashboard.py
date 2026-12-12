@@ -91,7 +91,7 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         self.assertEqual([metrics[i][1] for i in (0, 2, 3, 6)], [36, 1, 50, 2])
 
     def test_dates_and_evidence(self):
-        self.company_a.sudo().gt_artwork_timezone = 'Asia/Kolkata'
+        self.company_a.with_user(self.users['manager']).with_context(allowed_company_ids=self.company_a.ids).sudo().write({'gt_artwork_timezone': 'Asia/Kolkata'})
         with freeze_time('2027-01-15 12:00:00'):
             _, proof, version = self.linked(approved=False)
         with freeze_time('2027-01-20 18:29:59'):
