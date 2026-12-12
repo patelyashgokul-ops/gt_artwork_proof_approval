@@ -1,12 +1,27 @@
 # Artwork Proof Approval
 
-Odoo 20 Community addon by Golok Technology. Version 20.0.5.0.0,
+Odoo 20 Community addon by Golok Technology. Version 20.0.1.0.0,
 OPL-1, USD 149. Support: patelyash.gokul@gmail.com.
 
-Install from the custom addons path. Dependencies: mail, sale_management and
-portal and sale_mrp (which brings mrp and sale_stock); Python dependencies:
-Pillow and pypdf. Assign artwork roles explicitly, together with the standard
-Sales, Manufacturing and Product permissions needed for each user's duties.
+## Install and configure
+
+1. Back up the database and filestore. Use Odoo 20 Community with mail,
+   sale_management, portal and sale_mrp. Odoo resolves Manufacturing and
+   Sales Stock through sale_mrp. Install Pillow and pypdf in the Odoo
+   Python environment. Configure the PDF renderer and email as described below.
+2. Put the gt_artwork_proof_approval directory on the server's addons path,
+   restart Odoo, update the Apps list in developer mode and install Artwork
+   Proof Approval. Test in a staging database first.
+3. Assign the roles described below under Settings → Users. Also grant the
+   standard product, sales or manufacturing rights needed for each person's job.
+   Select the intended company. The upload limit defaults to 25 MB per file
+   and can be set from 1 to 100 MB. Check proxy limits and allow database
+   space for every revision and backup.
+4. For a first order, enable Artwork Required on the product before adding
+   the order line. Create its proof from Sales, assign a designer, enter the
+   brief and check the deadline. Grant portal access to the customer contact
+   and have the manager select that contact as a reviewer. Test the full
+   approval and release process below before starting a job.
 
 ## Customer review
 
@@ -58,7 +73,7 @@ exact reviewer, customer organization, active account and company predicate
 before retrieving records. Every file/version/compare/POST request repeats
 its checks. State-changing routes require POST and Odoo CSRF validation.
 Reviewer company membership is an additional boundary, never the sole rule.
-Internal roles retain Phase 1 ownership/designer domains and mandatory company
+Internal roles retain ownership/designer domains and mandatory company
 restrictions. Production-only and unrelated internal users have no artwork
 access. Managers cannot fabricate or overwrite customer decisions.
 
@@ -90,26 +105,19 @@ constraint prevents multiple terminal decisions. Exact retries return existing
 evidence without duplicate notifications; conflicting/stale requests fail.
 Business operations use savepoints so caught failures leave no partial evidence.
 
-## Upgrade and verification
+## Upgrade and removal
 
-Upgrading preserves Phase 1 internal submissions as private history. Existing
-proofs receive no automatic reviewer grants. Upload and submit a customer-review
-version to begin portal review; legacy internal versions never become customer
-visible merely by adding a reviewer. Current submitted and historical customer
-versions are visible; internal drafts, comments and audit events remain private.
+Test a restore first. Deploy the complete matching addon, restart all workers,
+then use Apps → Upgrade on Artwork Proof Approval. Check prior version downloads,
+decision and release history, bindings, notification policy and scheduled jobs
+before reopening access. A legacy internal submission stays private. Submit a
+new version to start customer review. Historical fields that were never captured
+stay unavailable.
 
-`.test/run_phase2.py` creates a fresh synthetic database. `.test/upgrade_phase2.py`
-clones the retained Phase 1 synthetic database and upgrades only the clone.
-Use the project virtualenv Python. Actual Odoo-discovered tests remain in `tests/`;
-logs, static verification, API notes and completion evidence remain in `.test/`.
-No customer database is used for tests and no release ZIP is generated.
-
-Verification uses ORM, real HTTP requests, role-specific backend view metadata,
-rendered portal HTML and independent PostgreSQL transactions. Backend checks establish UI contracts. Eight additional isolated headless Edge
-screen checks cover portal list, detail, comparison and confirmation at desktop
-and mobile widths; screenshots and results are retained under `.test/`. Backend
-CSS rendering, physical mobile devices and embedded PDF browser behavior are
-not claimed verified. Secure PDF downloads are verified through actual HTTP.
+**Uninstalling can permanently remove artwork files, decisions, release and
+production history, audit records and execution controls.** Stop affected jobs,
+retain required evidence, back up and verify a restore before removal.
+Reinstalling does not recover deleted records.
 
 ## Sales and production authorization
 
@@ -206,20 +214,7 @@ release, revision, hold resolution or stock business transaction is committed.
 Database superusers, storage administrators and production outside Odoo remain
 outside these application controls.
 
-Phase 3 verification and requirement traceability are under `.test/`; runnable
-Odoo tests remain in `tests/`. Current UI verification uses ORM view architecture,
-field metadata, role/company access and actual HTTP endpoints. Visual CSS,
-responsive layout and browser rendering are not verified in this phase. No
-Computer Use was used in Phase 3 reverification. The Phase 4 changes below add
-reminder automation and PDF evidence. External printing control and publication packaging remain excluded.
-
-For Phase 3 reproduction, run `.test/run_phase3.py` using the project virtualenv
-Python for an isolated fresh database, or `.test/upgrade_phase3.py` for a retained
-Phase 2 clone. `.test/recheck_phase3.py fresh|upgrade` reruns the discovered suite
-on those synthetic databases. Prior Phase 1/2 scripts and reports remain historical
-evidence. Session-directory permissions must allow the real HTTP tests to write.
-
-## Phase 4 communication and evidence
+## Communication and evidence
 
 Company notification policies are configured by Artwork Managers through
 **Artwork Approval → Notification Policy**, independently for each authorized
@@ -277,11 +272,7 @@ authorization. Production release reports require an authorized manufacturing
 binding. Portal customers cannot retrieve internal history or production reports.
 
 Notifications, attempt history, searchable audit categories and proof smart
-buttons provide backend follow-up. Phase 5 adds the dashboard below.
-Phase 4 verification uses ORM, CLI and real HTTP requests. Generated PDF pages
-are inspected as local documents; application browser/CSS/responsive rendering
-is a separate, unverified check. See `.test/PHASE4_REPORT.md` for the final
-verification outcome, counts, traceability and limitations.
+buttons provide backend follow-up.
 
 ## Getting started with the dashboard
 
@@ -355,7 +346,7 @@ that round, including unanswered replacements. First pass is the percentage
 of verifiable approved rounds with zero replacements. Gaps in cycle evidence
 are excluded. On-time is the percentage approved on or before the deadline
 using immutable decision-local date and deadline snapshots, available from
-20.0.5.0.0. Prior deadlines are never reconstructed. Samples appear next to
+20.0.1.0.0. Prior deadlines are never reconstructed. Samples appear next to
 rates and averages. An empty denominator displays Not Available.
 
 ### Troubleshooting
@@ -368,3 +359,20 @@ hold problem before retrying. For missing PDF layout check the patched renderer,
 fonts and report URL. This addon has no physical printer integration or automatic
 print preflight. Storage administrators must protect database backups and
 restore original artwork bytes without modifying approval evidence.
+
+
+| Symptom | What to check |
+|---|---|
+| Customer cannot see or review a proof | Verify the exact active portal login, customer organization, company and current reviewer list. Submit a version. A colleague's access does not transfer. |
+| Invitation missing or reminders late | Check the address, mail attempts, base URL, queue, company date, limits and scheduled job. Correct transport first. Retry only eligible failures or resend a current invitation after cooldown. |
+| Upload refused | Use an unencrypted static PDF, PNG or JPEG with matching extension and a simple filename. Export again from the original design if malformed. Check company and proxy limits. |
+| Submitted version locked or old tab rejected | Reopen My Artwork Proofs and review the current version. For corrections upload a new revision with notes. After approval use Request New Revision. |
+| Approval pending | Check for a current invitation and outstanding customer decision. A comment alone does not approve a file. |
+| Approved job still blocked | Have a manager release the exact approval. Verify product, demand, binding and hold status. Resolve active production before revision. Rebind eligible unstarted work and document hold resolution. |
+| Integrity failure | Stop the job and preserve logs. Have the administrator restore the original bytes from a verified backup. Verify Restored File must succeed before resuming. Never edit checksums or decisions. |
+| Certificate missing | Confirm an approval exists, reviewer access remains current and the report service is reachable. |
+| Statistics missing | Check role, selected companies, assignment, period and filters. Rates need qualifying historical samples. |
+
+Colour management, barcode verification, Illustrator integration and physical
+printer operation are outside scope. For assistance contact
+[patelyash.gokul@gmail.com](mailto:patelyash.gokul@gmail.com).
