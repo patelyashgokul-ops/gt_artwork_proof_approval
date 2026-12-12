@@ -145,8 +145,12 @@ class TestArtworkReports(ReportHelpers, TransactionCase):
         self.assertIn('long_artwork_filename_reference_', text)
         self.assertIn('Second line of customer evidence.', text)
         self.assertIn('Not recorded in historical evidence', text)
+        self.assertIn('包装', text)
         with self.assertRaises(AccessError):
             self.render('approval_certificate', decision.ids)
+        _, company_a_proof, _ = self.linked()
+        (EVIDENCE/'approval_certificate_company_a_logo.pdf').write_bytes(
+            self.render('approval_certificate', company_a_proof.approval_ids.ids, pdf=True))
 
     def test_t59_t60_batch_report_security(self):
         job, proof, _ = self.bound()
@@ -228,6 +232,20 @@ class TestArtworkReportHttp(ReportHelpers, HttpCase):
         self.authenticate(None, None)
         result = self.url_open(f'/report/pdf/{MODULE}approval_certificate/{decision}', allow_redirects=False)
         self.assertIn(result.status_code, (302, 303, 403, 404))
+
+    def test_unassigned_portal_contact_and_wrong_proof_certificate(self):
+        _, proof, _ = self.linked()
+        stranger = new_test_user(self.env, login='phase4_same_customer_unassigned', groups='base.group_portal',
+            context={'no_reset_password': True}, company_id=self.company_a.id,
+            company_ids=[(6, 0, self.company_a.ids)])
+        stranger.partner_id.write({'parent_id': self.customer_a.id, 'email': 'unassigned@example.test'})
+        self.authenticate(stranger.login, stranger.login)
+        decision = proof.approval_ids.id
+        self.assertEqual(self.url_open(f'/my/artwork/{proof.id}/certificate/{decision}').status_code, 404)
+        self.assertIn(self.url_open(f'/report/html/{MODULE}approval_certificate/{decision}').status_code, (403, 404))
+        _, another, _ = self.linked()
+        self.authenticate(self.users['portal'].login, self.users['portal'].login)
+        self.assertEqual(self.url_open(f'/my/artwork/{another.id}/certificate/{decision}').status_code, 404)
 
     def test_production_generic_routes(self):
         job, proof, _ = self.bound()
