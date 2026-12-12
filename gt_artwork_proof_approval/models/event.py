@@ -12,7 +12,7 @@ class ArtworkEvent(models.Model):
     version_id = fields.Many2one('gt.artwork.version', ondelete='restrict', check_company=True)
     company_id = fields.Many2one('res.company', required=True, index=True)
     event_type = fields.Selection([(x, x.replace('_', ' ').title()) for x in (
-        'proof_created', 'version_uploaded', 'draft_updated', 'version_submitted', 'proof_cancelled',
+        'integrity_restored', 'proof_created', 'version_uploaded', 'draft_updated', 'version_submitted', 'proof_cancelled',
         'reviewer_added', 'reviewer_removed', 'review_requested', 'invitation_queued', 'invitation_resent',
         'customer_comment_added', 'changes_requested', 'artwork_approved', 'revision_requested',
         'approval_cycle_opened', 'file_integrity_failure', 'sales_artwork_required', 'sales_artwork_linked',
@@ -38,7 +38,7 @@ class ArtworkEvent(models.Model):
                 'release' if kind.startswith('release_') else
                 'customer' if kind.startswith(('customer_', 'reviewer_', 'review_', 'artwork_approved', 'changes_')) else
                 'integrity' if 'integrity' in kind else 'report' if kind == 'report_downloaded' else 'artwork')
-    event_datetime = fields.Datetime(required=True)
+    event_datetime = fields.Datetime(required=True, index=True)
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     description = fields.Char(required=True)
     previous_state = fields.Char()

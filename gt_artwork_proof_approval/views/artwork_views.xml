@@ -107,6 +107,7 @@
         <field name="name">gt.artwork.version.form</field><field name="model">gt.artwork.version</field>
         <field name="arch" type="xml">
             <form create="false" duplicate="false">
+                <header><button name="action_verify_restored" type="object" string="Verify Restored File" groups="gt_artwork_proof_approval.group_manager" invisible="not is_locked"/></header>
                 <sheet><h1><field name="name"/></h1>
                     <div class="alert alert-info" role="status" invisible="not is_locked">Submitted artwork is immutable. Changes require a new version.</div>
                     <group><field name="proof_id" readonly="1"/><field name="state" widget="badge"/>

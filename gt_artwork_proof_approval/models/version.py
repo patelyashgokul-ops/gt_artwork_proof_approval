@@ -147,7 +147,10 @@ class ArtworkVersion(models.Model):
             service = env['gt.artwork.notification'].sudo()
             existing = service.search_count([('company_id', '=', row[0]), ('version_id', '=', self.id),
                                               ('notification_type', '=', 'file_integrity_failure')])
-            if existing:
+            last = env['gt.artwork.event'].sudo().search([
+                ('version_id', '=', self.id), ('event_type', 'in', ['file_integrity_failure', 'integrity_restored'])],
+                order='id desc', limit=1)
+            if last.event_type == 'file_integrity_failure':
                 return
             if not proof.company_id.sudo().gt_artwork_notify_on_integrity_failure:
                 return
@@ -156,7 +159,7 @@ class ArtworkVersion(models.Model):
                 event = env['gt.artwork.event']._record_event(proof, 'file_integrity_failure',
                     'Stored artwork validation failed. Category: checksum or file metadata mismatch. '
                     'Protected operations remain blocked; investigate without replacing historical evidence.', version)
-                service._schedule(proof, 'file_integrity_failure', manager, version=version, event=event, activity=True)
+                service._schedule(proof, 'file_integrity_failure', manager, version=version, event=event, activity=True, occurrence=existing)
             cr.commit()
 
     @api.constrains('previous_version_id', 'proof_id', 'version_number')

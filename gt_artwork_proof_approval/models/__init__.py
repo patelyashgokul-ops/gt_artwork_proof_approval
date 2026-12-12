@@ -11,3 +11,5 @@ from . import production
 from . import notification
 from . import notification_company
 from . import reports
+
+from . import dashboard
