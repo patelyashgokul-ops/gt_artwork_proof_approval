@@ -2,7 +2,6 @@
 from collections import defaultdict
 from datetime import date, timedelta
 
-from odoo import _
 from odoo.exceptions import ValidationError
 
 
@@ -27,7 +26,7 @@ def period(company, filters):
                 return start, end
         except (KeyError, TypeError, ValueError):
             pass
-    raise ValidationError(_('Select a valid reporting period.'))
+    raise ValidationError(company.env._('Select a valid reporting period.'))
 
 
 def average(values):
@@ -35,6 +34,7 @@ def average(values):
 
 
 def performance(proofs, companies, filters):
+    _ = proofs.env._
     windows = {c.id: period(c, filters) for c in companies}
 
     def included(record, instant):

@@ -47,7 +47,7 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
                         {'designer_id': True}, {'domain': []}, {'state': 'private'}, {'period': 'custom'}]:
             with self.assertRaises((AccessError, ValidationError)):
                 board.overview(invalid)
-        self.assertIn(proof.id, board.drill({}, 'mine')['domain'][0][2] + board.drill({}, 'total')['domain'][0][2])
+        self.assertNotIn(proof.id, board.drill({}, 'mine')['domain'][0][2])
 
     @freeze_time('2027-01-10 12:00:00')
     def test_rounds_and_drilldowns(self):

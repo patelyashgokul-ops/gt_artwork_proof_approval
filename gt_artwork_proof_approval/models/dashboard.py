@@ -102,6 +102,8 @@ class Dashboard(models.AbstractModel):
         if not user._is_internal() or not (internal or production):
             raise AccessError(_('Artwork access required.'))
         companies = self.env.companies
+        if not companies or not set(companies.ids).issubset(user.company_ids.ids):
+            raise AccessError(_('Select an authorized company.'))
         if not isinstance(filters, dict):
             raise ValidationError(_('Invalid filters.'))
         options = []
@@ -199,7 +201,7 @@ class Dashboard(models.AbstractModel):
         activities = self.env['mail.activity'].search([('res_model', '=', PROOF), ('res_id', 'in', proofs.ids), ('active', '=', True)])
         mine = activities.filtered(lambda a: a.user_id == self.env.user)
         add('cards', 'activities', _('My Pending Activities'), mine, 'tasks', _('Open activities assigned to you on these proofs.'), quick=True)
-        if proofs.has_access('create') and self.env.user.has_group(GROUP + 'user'):
+        if empty.has_access('create') and self.env.user.has_group(GROUP + 'user'):
             actions['create'] = _('Create Artwork Proof'), empty, True
             data['quick'].insert(0, dict(key='create', title=_('Create Artwork Proof')))
         add('quick', 'mine', _('My Artwork'), proofs.filtered(lambda p: self.env.user in (p.designer_id, p.responsible_id)), 'user', '')
