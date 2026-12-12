@@ -39,6 +39,10 @@ export class ArtworkDashboard extends Component {
         } else {
             f[key] = key.endsWith("_id") ? Number(value) : value;
         }
+        if (key === "period" && value !== "custom") {
+            delete f.start;
+            delete f.end;
+        }
         if (this.state.filters.period !== "custom" || (f.start && f.end && f.start <= f.end)) {
             this.refresh();
         }

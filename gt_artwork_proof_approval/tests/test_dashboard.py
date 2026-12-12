@@ -139,6 +139,7 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         self.env['gt.artwork.event']._record_event(proof, 'file_integrity_failure', 'Synthetic incident', version)
         self.assertEqual(self.counts()['integrity'], 1)
         self.assertEqual(self.counts()['failure'], 1)
+        self.assertIn(job, self.as_role('mrp.production', 'production').search([('gt_recorded_integrity', '=', True)]))
         version.with_user(self.users['manager']).action_verify_restored()
         self.assertEqual(self.counts()['integrity'], 0)
         self.corrupt(version)
@@ -212,7 +213,7 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
             if label == 'initial':
                 self.assertEqual(value['total'], 1002)
                 self.assertLessEqual(len(value['feed']), 10)
-                self.assertLessEqual(len(value['problems']), 21)
+                self.assertLessEqual(len(value['problems']), 31)
             if label == 'drill':
                 self.assertEqual(len(value['domain'][0][2]), 1002)
         logging.getLogger(__name__).info('P5 benchmark milliseconds / SQL queries %s', results)
@@ -235,6 +236,12 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
                             <= set(arch.xpath('//filter/@name')))
             for kind in ('form', 'list'):
                 self.assertIn('review_deadline', proof.get_view(view_type=kind)['arch'])
+        order = self.as_role('sale.order').create({'partner_id': self.customer_a.id,
+            'order_line': [(0, 0, {'product_id': self.product_other.id, 'price_unit': 19,
+                                   'product_uom_qty': 2, 'discount': 10})]})
+        order.action_confirm()
+        self.assertAlmostEqual(order.amount_untaxed, 34.2, places=2)
+        self.assertFalse(order.order_line.gt_artwork_required)
         job = self.mo(ordinary=True)
         self.finish(job)
         self.assertFalse(job.gt_artwork_binding_id)
@@ -258,3 +265,28 @@ class TestDashboard(ReportHelpers, TransactionCase, MockEmail):
         self.assertEqual(job.move_finished_ids.mapped('quantity'), before)
         self.assertEqual(self.counts()['blocked'], 1)
         self.assertIn('binding', self.service().overview({})['blocked'][0]['advice'])
+
+    def test_filters_and_direct_security(self):
+        job, proof, version = self.bound()
+        self.assertIn(str(version.id), version.action_preview_artwork()['url'])
+        for role in ('production', 'outsider', 'portal', 'public'):
+            with self.assertRaises(AccessError):
+                version.with_user(self.users[role]).action_preview_artwork()
+        for role in ('user', 'designer', 'manager_b'):
+            with self.assertRaises(AccessError):
+                self.service(role).drill({}, 'jobs')
+        for key, value in [('partner_id', self.customer_a.id), ('product_id', self.product.id),
+                           ('designer_id', self.users['designer'].id), ('responsible_id', proof.responsible_id.id),
+                           ('state', 'released'), ('company_id', self.company_a.id)]:
+            self.assertEqual(self.counts({key: value})['total'], 1)
+            self.assertEqual(self.counts({key: value})['ready'], 1)
+        with self.assertRaises(AccessError):
+            self.service().drill({'company_id': self.company_b.id}, 'total')
+        with self.assertRaises(AccessError):
+            self.service().with_context(allowed_company_ids=self.company_b.ids).overview({})
+        self.assertEqual(self.counts({'period': 'quarter'})['total'], 1)
+        self.assertEqual(self.counts({'period': 'week'})['total'], 1)
+        self.assertEqual(self.service().overview({})['customers'][0]['cells'][6], 100)
+        self.assertEqual(self.service().overview({})['designers'][0]['cells'][0], 1)
+        for key in ('approved', 'released', 'pending', 'changes', 'failed', 'activities', 'mine', 'blocked'):
+            self.assertTrue(self.service().drill({}, key)['views'])

@@ -128,6 +128,7 @@
                 <filter name="artwork_ready" string="Artwork Ready" domain="[('gt_artwork_ready', '=', True), ('gt_artwork_required', '=', True)]"/>
                 <filter name="artwork_blocked" string="Production Blocked" domain="[('state','not in',['done','cancel']),('gt_artwork_required', '=', True), ('gt_artwork_ready', '=', False)]"/>
                 <filter name="artwork_hold" string="Artwork Hold" domain="[('gt_artwork_hold', '=', True)]"/>
+                <filter name="artwork_recorded_integrity" string="Recorded Integrity Failure" domain="[('gt_recorded_integrity', '=', True)]"/>
                 <filter name="artwork_integrity" string="Integrity Failure" domain="[('gt_artwork_status', '=', 'file_integrity_failure')]"/>
             </xpath>
         </field>

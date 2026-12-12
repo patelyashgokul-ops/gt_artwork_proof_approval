@@ -78,6 +78,30 @@ def metadata(proofs, jobs):
                            for a in evidence.approval_ids if a.decision == 'approved'})
 
 
+class Production(models.Model):
+    _inherit = 'mrp.production'
+
+    gt_recorded_integrity = fields.Boolean(string='Recorded Integrity Failure',
+        compute='_compute_recorded_integrity', search='_search_recorded_integrity')
+
+    def _compute_recorded_integrity(self):
+        self.check_access('read')
+        versions = metadata(self.env[PROOF], self)['incidents']
+        for job in self:
+            linked = job.sudo()
+            job.gt_recorded_integrity = (linked.gt_artwork_version_id.id in versions or
+                linked.gt_artwork_proof_id.approved_version_id.id in versions)
+
+    def _search_recorded_integrity(self, operator, value):
+        if operator not in ('in', 'not in', '=', '!='):
+            return NotImplemented
+        positive = value if isinstance(value, bool) else True in value
+        if operator in ('not in', '!='):
+            positive = not positive
+        matching = self.search([('gt_artwork_required', '=', True)]).filtered('gt_recorded_integrity')
+        return [('id', 'in' if positive else 'not in', matching.ids)]
+
+
 class Dashboard(models.AbstractModel):
     _name = 'gt.artwork.dashboard'
     _description = 'Artwork Dashboard'
@@ -122,7 +146,7 @@ class Dashboard(models.AbstractModel):
             allowed.add(key)
             options.append(dict(key=key, title=title, choices=choices))
             if key in filters and not any(type(filters[key]) is type(i) and filters[key] == i for i, name in choices):
-                raise AccessError(_('This filter is unavailable.'))
+                raise AccessError(self.env._('This filter is unavailable.'))
 
         select('company_id', _('Company'), [(c.id, c.name) for c in companies])
         if 'company_id' in filters:
@@ -145,7 +169,7 @@ class Dashboard(models.AbstractModel):
             select('state', _('Artwork status'), PROOF_STATES)
         products = (proofs.product_id | jobs.product_id)._filtered_access('read')
         select('product_id', _('Product'), [(r.id, r.display_name) for r in products])
-        if filters.keys() - allowed:
+        if filters.keys() - allowed or any(k in filters and filters.get('period') != 'custom' for k in ('start', 'end')):
             raise ValidationError(_('Unsupported dashboard filter.'))
         if 'product_id' in filters:
             jobs = jobs.filtered(lambda j: j.product_id.id == filters['product_id'])
@@ -250,6 +274,15 @@ class Dashboard(models.AbstractModel):
             data['feed'].append(dict(key=key, title=labels[event.event_type], reference=event.proof_id.name,
                                      date=str(event.event_datetime), actor=event.user_id.name))
         failures = self.env['gt.artwork.notification'].search(event_domain + [('state', '=', 'failed')])
+        reviewers = (draft | pending).reviewer_partner_ids
+        eligible = self.env['res.users'].sudo().search([
+            ('partner_id', 'in', reviewers.ids), ('active', '=', True), ('share', '=', True),
+            ('group_ids', 'in', self.env.ref('base.group_portal').id), ('company_ids', 'in', companies.ids)])
+        grants = {(u.partner_id.id, c.id) for u in eligible for c in u.company_ids
+                  if u.partner_id.active and (not u.partner_id.company_id or u.partner_id.company_id == c)}
+        missing = (draft | pending).filtered(lambda p: not any(
+            (r.id, p.company_id.id) in grants and r.commercial_partner_id == p.partner_id.commercial_partner_id
+            for r in p.reviewer_partner_ids))
         recorded_events = events.browse([e.id for e in recorded['incidents'].values()]).filtered_domain(event_domain)
         add('cards', 'integrity', _('File Integrity Exceptions'), recorded_events, 'shield', _('Open recorded incidents by version. No fresh scan.'), 'danger')
         add('cards', 'failed', _('Failed Notifications'), failures, 'envelope', _('Current failures only. Check eligibility before retry.'), 'danger', True)
@@ -259,7 +292,7 @@ class Dashboard(models.AbstractModel):
                 (_('Overdue customer approval'), overdue, _('Follow up with the reviewer.')),
                 (_('Changes requested'), changes, _('Upload a replacement with revision notes.')),
                 (_('Approved but not released'), waiting, _('Review evidence before releasing.')),
-                (_('Missing authorized reviewer'), (draft | pending).filtered(lambda p: not p.reviewer_partner_ids), _('Authorize a portal contact.')),
+                (_('Missing authorized reviewer'), missing, _('Authorize a portal contact.')),
                 (_('Failed notification'), failures, _('Check mail configuration and retry if eligible.'))]:
             for record in records[:3]:
                 proof = record if record._name == PROOF else record.proof_id
@@ -288,6 +321,10 @@ class Dashboard(models.AbstractModel):
             if not result['ready'] and len(data['blocked']) < 10:
                 key = 'job' + str(job.id)
                 actions[key] = job.name, job, True
+                if data['manager'] and len(data['problems']) < 31:
+                    data['problems'].append(dict(key=key, title=job.name,
+                        reference=job.gt_artwork_reference or _('No bound artwork'),
+                        owner=job.user_id.name or '', date=str(job.date_start), advice=result['explanation']))
                 data['blocked'].append(dict(key=key, title=job.name, product=job.product_id.display_name,
                     reference=job.gt_artwork_reference or '', version=job.gt_artwork_version_name or '',
                     date=str(job.date_start), owner=job.user_id.name or '', advice=result['explanation']))
